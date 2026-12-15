@@ -292,8 +292,8 @@ form.row input { flex: 1; min-width: 200px; }
 .fb.no { color: var(--internacional); }
 .f-sol h3 { font-size: 18px; margin-bottom: 12px; }
 .pasos { counter-reset: p; display: grid; gap: 10px; }
-.pasos li { counter-increment: p; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; line-height: 1.45; }
-.pasos li::before { content: counter(p); width: 24px; height: 24px; border-radius: 50%; background: var(--niebla); display: grid; place-items: center; font: 600 14px var(--fc); color: var(--estrecho); }
+.pasos li { counter-increment: p; position: relative; padding-left: 34px; min-height: 24px; line-height: 1.45; }
+.pasos li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--niebla); display: grid; place-items: center; font: 600 14px var(--fc); color: var(--estrecho); }
 .casio { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--niebla); }
 .casio h4 { font-size: 14px; color: var(--estrecho); margin-bottom: 6px; }
 .casio p { margin: 4px 0; }

@@ -3,7 +3,7 @@
   "short_name": "Rumbo",
   "description": "Tu plan de estudio día a día hasta los exámenes de mayo.",
   "lang": "es-ES",
-  "id": "./",
+  "id": "/RUMBO/",
   "start_url": "./#hoy",
   "scope": "./",
   "display": "standalone",

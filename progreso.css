@@ -1,0 +1,49 @@
+/* Rumbo · Progreso, mis notas y repaso semanal */
+.pro { margin-top: 20px; }
+.pro h2 { margin-bottom: 8px; }
+.pro-frase { margin: 6px 0 10px; }
+.pro-graf { width: 100%; height: auto; display: block; margin: 4px 0; }
+.pro-cap { fill: var(--linea); opacity: .55; }
+.pro-v { font: 600 13px var(--fc); fill: var(--pacifico); }
+.pro-d { font: 500 13px var(--fc); fill: var(--estrecho); }
+.pro-d.hoy { fill: var(--internacional); font-weight: 600; }
+.pro-ley { display: flex; gap: 18px; font-size: 13.5px; margin: 0; }
+.pro-ley span { display: inline-flex; gap: 7px; align-items: center; }
+.pro-lb { width: 16px; height: 11px; border-radius: 3px; background: var(--linea); display: inline-block; }
+.pro-datos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; }
+.pro-datos div { background: var(--niebla); border-radius: 12px; padding: 10px 12px; }
+.pro-datos dt { font-size: 13px; color: var(--estrecho); }
+.pro-datos dd { margin: 0; font: 600 24px/1.1 var(--fc); }
+.pro-asig { display: grid; gap: 4px; }
+.pro-asig li { display: grid; grid-template-columns: 112px minmax(0, 1fr) 82px 70px; gap: 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--linea); }
+.pro-asig a { text-decoration: none; font-weight: 600; color: var(--c); }
+.pro-barra { position: relative; height: 12px; background: var(--niebla); border-radius: 99px; display: block; }
+.pro-barra > span { position: absolute; inset: 0 auto 0 0; background: var(--c); border-radius: 99px; min-width: 2px; }
+.pro-barra i { position: absolute; top: -4px; bottom: -4px; width: 2.5px; margin-left: -1px; background: var(--pacifico); border-radius: 2px; }
+.pro-min { font: 600 15px var(--fc); text-align: right; }
+.pro-sem { margin: 0; height: 7px; }
+.pro-notas select { padding: 5px 8px; min-width: 64px; }
+.pro-notas th small { color: var(--estrecho); font-weight: 500; }
+.pro-bono { vertical-align: middle; font-weight: 600; }
+.pro-total { display: flex; align-items: center; gap: 14px; margin: 8px 0 6px; }
+.pro-total small { display: block; color: var(--estrecho); }
+.pro-ok { color: var(--acierto); font-weight: 600; }
+.pro-lista li { grid-template-columns: 62px 12px minmax(0, 1fr) auto auto auto; }
+.pro-pts { font: 600 15px var(--fc); white-space: nowrap; }
+.pro-est { --k: var(--c); }
+.pro-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 10px 0 12px; }
+.pro-form label { display: grid; gap: 4px; font-size: 13.5px; color: var(--estrecho); font-weight: 600; }
+.pro-form input[type=number] { width: 86px; }
+.pro-form input, .pro-form select { padding: 7px 9px; }
+.pro-h3 { font-size: 16px; margin: 18px 0 4px; }
+.pro-rep { margin-top: 20px; }
+.pro-pasados { margin-top: 12px; display: grid; gap: 6px; }
+.pro-pasados summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.pro-pasados dl { margin: 6px 0 10px; }
+.pro-aviso { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-top: 18px; border-left: 4px solid var(--acierto); }
+.pro-aviso p { margin: 0; }
+.pro-mias h2 { margin-bottom: 6px; }
+.pro-link { font-size: 14px; color: var(--estrecho); }
+.pro-preg textarea { margin-bottom: 12px; }
+.pro-ritmo { border: 0; padding: 0; margin: 4px 0 0; }
+@media (max-width: 980px) { .pro-datos { grid-template-columns: repeat(2, 1fr); } .pro-asig li { grid-template-columns: 100px 1fr 70px; } .pro-sem { display: none; } }

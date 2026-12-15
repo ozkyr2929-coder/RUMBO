@@ -131,7 +131,8 @@ export function planDay(ctx, date, opts = {}) {
     const dueTxt = left === null ? 'fecha por confirmar' : left < 0 ? 'está vencida' : left === 0 ? 'se entrega hoy' : `se entrega ${fmtShort(e.fecha, date)}${e.hora ? ` a las ${e.hora}` : ''}`;
     const mk = (p, must) => ({ id: `step:${p.id}`, kind: 'step', s: e.s || 'otro', n: p.n, min: p.min || 45, must, tool: 'guide', g: p.g || e.g || 'paso', ref: { e: e.id, p: p.id }, note: e.nota, why: `${e.n}: ${dueTxt}.` });
     for (const p of rest) if (p.fecha && due(p.fecha)) head.push(mk(p, true));
-    const free = rest.filter(p => !p.fecha);
+    const wait = rest.findIndex(p => p.fecha && p.fecha > date); // un paso pasado a otro día: los que van detrás esperan
+    const free = (wait < 0 ? rest : rest.slice(0, wait)).filter(p => !p.fecha);
     if (!free.length) continue;
     if (left === null) { undated.push(mk(free[0], false)); continue; }
     const U = Math.max(0, left - 1); // un día de margen

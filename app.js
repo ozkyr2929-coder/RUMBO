@@ -2,6 +2,11 @@
 import * as E from './engine.js';
 import * as C from './content.js';
 import * as S from './store.js';
+import * as Semana from './semana.js';
+import * as Progreso from './progreso.js';
+import * as Herr from './herramientas.js';
+import * as Voz from './voz.js';
+import * as Ics from './ics.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11,12 +16,13 @@ const COL = { business: 'business', economics: 'economics', lengua: 'lengua', ma
 const col = s => `var(--${COL[s] || 'estrecho'})`;
 const sname = s => (C.SUBJ[s] || C.SUBJ.otro).n;
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const TABS = [['hoy', 'Hoy'], ['plan', 'Plan'], ['asignaturas', 'Asignaturas'], ['entregas', 'Entregas'], ['usf', 'San Francisco']];
+const TABS = [['hoy', 'Hoy'], ['plan', 'Plan'], ['asignaturas', 'Asignaturas'], ['entregas', 'Entregas'], ['usf', 'San Francisco'], ['progreso', 'Progreso']];
 const TIPO = { cole: 'Cole', finde: 'Fin de semana', vacaciones: 'Vacaciones', libre: 'Libre', off: 'Descanso' };
 const RISK = { bajo: 'Vas bien', medio: 'Justo', alto: 'En riesgo', vencida: 'Vencida', 'sin fecha': 'Sin fecha', hecha: 'Hecha' };
 const LV = ['Me cuesta', 'Regular', 'Lo domino', 'Sin empezar'];
 const BOX = [1, 3, 7, 16, 35];
 const KIND = { exam: 'Examen', entrega: 'Entrega', task: 'Tarea' };
+const TOOL_N = { dict: 'Dictado', texto: 'Comentar un texto' };
 
 // ---------- Reloj (con ?hoy=2026-12-15T18:24 se prueba otro momento) ----------
 const qs = new URLSearchParams(location.search);
@@ -35,9 +41,9 @@ const save = () => S.save(st);
 // ---------- Datos: el plan personal más lo que apuntas aquí ----------
 const P = () => st.plan || {};
 const allEntregas = () => [...(P().entregas || []), ...st.entregas].filter(e => !st.dismissed[e.id])
-  .map(e => ({ ...e, fecha: st.dates[e.id] || e.fecha || null, pasos: (e.pasos || []).map(p => ({ ...p, done: !!st.steps[p.id] })) }));
+  .map(e => ({ ...e, fecha: st.dates[e.id] || e.fecha || null, pasos: (e.pasos || []).map(p => ({ ...p, fecha: st.stepDates[p.id] || p.fecha || null, done: !!st.steps[p.id] })) }));
 const allExams = () => [...(P().examenes || []), ...st.exams].filter(x => !st.dismissed[x.id]).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
-const allTasks = () => [...(P().tareas || []), ...st.tasks].filter(t => !st.dismissed[t.id]).map(t => ({ ...t, done: !!st.checks[t.id] }));
+const allTasks = () => [...(P().tareas || []), ...st.tasks].filter(t => !st.dismissed[t.id]).map(t => ({ ...t, fecha: st.dates[t.id] || t.fecha, done: !!st.checks[t.id] }));
 const libres = () => [...new Set([...(P().libres || []), ...st.libres])];
 function recentMin(day) {
   const from = E.addDays(day, -14), r = {};
@@ -49,7 +55,7 @@ function dueItems(date) {
   return { cards, errs: st.errors.filter(e => !e.fixed && e.due <= date) };
 }
 function ctx(day) {
-  return { today: day, week: P().semana, holiday: P().horarioVacaciones, eventos: P().eventos, vacaciones: P().vacaciones || [], libres: libres(), off: st.off,
+  return { today: day, week: st.semana || P().semana, holiday: st.horarioVac || P().horarioVacaciones, eventos: st.eventos || P().eventos, vacaciones: P().vacaciones || [], libres: libres(), off: st.off,
     entregas: allEntregas(), examenes: allExams(), tareas: allTasks(), recent: recentMin(day), subjects: C.SUBJECT_LIST, ritmo: st.settings.ritmo,
     pick: (s, d, z) => C.pickMission(s, d, z, st.topics), pickMates: d => C.pickMates(d, st.topics), sim: C.simFor,
     dueOn: d => { const x = dueItems(d); return x.cards.length + x.errs.length; } };
@@ -67,6 +73,7 @@ function todayPlan(force) {
       fresh.missions = [...keep(ds.plan.missions), ...fresh.missions.filter(m => !isDone(m, ds) && !ds.done[m.id])].sort((a, b) => a.start - b.start);
       fresh.errands = [...keep(ds.plan.errands), ...fresh.errands.filter(m => !isDone(m, ds))];
     }
+    if (ds.removed) fresh.missions = fresh.missions.filter(m => !ds.removed[m.id] || isDone(m, ds)); // quitadas con «⋯»
     ds.plan = fresh; save();
   }
   return ds.plan;
@@ -101,10 +108,11 @@ function badge() {
 function dayStatus(d, td, lib) {
   const ds = st.days[d];
   if (ds && ds.done && Object.keys(ds.done).length) return 'hecho';
-  if (lib.has(d) || st.off[d] === 'nada') return 'libre';
+  if (lib.has(d) || (st.off[d] === 'nada' && comodin(d))) return 'libre';
   if (d >= td) return 'futuro';
   return st.started && d >= st.started ? 'sin' : 'antes';
 }
+function comodin(d) { const mon = E.addDays(d, -E.wd(d)); return !Object.keys(st.off).some(k => k >= mon && k < d && st.off[k] === 'nada'); }
 function streak(td, lib) {
   let n = 0, d = dayStatus(td, td, lib) === 'hecho' ? td : E.addDays(td, -1);
   for (let i = 0; i < 400; i++, d = E.addDays(d, -1)) { const s = dayStatus(d, td, lib); if (s === 'hecho') n++; else if (s !== 'libre') break; }
@@ -160,7 +168,7 @@ function top() {
 function missionRow(m, done, cur, label) {
   return `<li class="m${done ? ' hecha' : ''}${cur ? ' cur' : ''}" style="--c:${col(m.s)}"><span class="hora">${label || E.hhmm(m.start)}</span>
     <button class="chk" data-act="check" data-id="${esc(m.id)}" aria-pressed="${done}" aria-label="${done ? 'Desmarcar' : 'Marcar como hecha'}: ${esc(m.n)}"></button>
-    <button class="mt" data-act="open" data-id="${esc(m.id)}"><small>${esc(sname(m.s))}</small>${esc(m.n)}</button><span class="min">${m.min} min</span></li>`;
+    <button class="mt" data-act="open" data-id="${esc(m.id)}"><small>${esc(sname(m.s))}</small>${esc(m.n)}</button><span class="min">${m.min} min</span>${done ? '' : `<button class="mas" data-act="mas" data-id="${esc(m.id)}" aria-label="Más opciones: ${esc(m.n)}" title="Pasar a otro día o quitar">⋯</button>`}</li>`;
 }
 function upcoming(d, c, n = 6) {
   const out = [];
@@ -188,7 +196,7 @@ function vHoy() {
       <h1 class="mision">${esc(cur.n)}</h1>
       <p class="meta"><span class="sj" style="--c:${col(cur.s)}">${esc(sname(cur.s))}</span><span>${cur.min} min</span><span>${E.hhmm(cur.start)} a ${E.hhmm(cur.end)}</span></p>
       <p class="por">${esc(cur.why || '')}</p>
-      <div class="acciones"><button class="pri grande" data-act="open" data-id="${esc(cur.id)}">Empezar</button>${['subj', 'mates'].includes(cur.kind) ? `<button class="sec" data-act="change" data-id="${esc(cur.id)}">Cambiar</button>` : ''}<button class="sec" data-act="cantoday">Hoy no puedo</button></div>`;
+      <div class="acciones"><button class="pri grande" data-act="open" data-id="${esc(cur.id)}">Empezar</button>${['subj', 'mates'].includes(cur.kind) ? `<button class="sec" data-act="change" data-id="${esc(cur.id)}">Cambiar</button>` : ''}${pend.some(m => m.end <= nm) ? '<button class="sec" data-act="tarde" title="Coloca lo que queda a partir de ahora">Voy tarde: recolocar</button>' : ''}<button class="sec" data-act="cantoday">Hoy no puedo</button></div>`;
   }
   const avisos = allEntregas().map(e => [e, E.riskOf(c, e, d)]).filter(([, r]) => r.lvl === 'alto' || r.lvl === 'vencida').slice(0, 2)
     .map(([e, r]) => `<li>${r.lvl === 'vencida' ? `<b>${esc(e.n)}</b> está vencida: tiene prioridad hasta que la entregues.` : `<b>${esc(e.n)}</b> va justa: quedan ${E.fmtDur(r.need)} de trabajo y se entrega ${E.fmtShort(e.fecha, d)}.`}</li>`).join('');
@@ -208,7 +216,7 @@ function vHoy() {
   const over = p.overflow.length ? `<p class="nocabe">Hoy no cabe todo. Pasa a los próximos días: ${p.overflow.map(m => esc(m.n)).join(', ')}.</p>` : '';
   const head = p.type === 'cole' ? 'Tu tarde' : p.type === 'libre' ? 'Hoy' : 'Tu día';
   return `${bridge()}<div class="hoy"><section class="izq"><p class="fecha-hoy">${E.fmtLong(d)}${p.type === 'vacaciones' ? ' · Vacaciones' : ''}</p>${hero}${offTxt}
-    ${avisos ? `<ul class="avisos">${avisos}</ul>` : ''}
+    ${avisos ? `<ul class="avisos">${avisos}</ul>` : ''}${panel('hoy')}
     <h2 class="sub">Próximas fechas</h2><ul class="prox">${prox || '<li class="vacio">Nada a la vista. Apunta exámenes y entregas con «+ Apuntar».</li>'}</ul>${copia}</section>
     <section class="der panel"><header class="tl-cab"><h2>${head}</h2><p class="resumen">${ms.length ? `${ms.length - pend.length} de ${ms.length} misiones · ${left ? `quedan ${E.fmtDur(left)}` : 'todo hecho'}` : 'Sin misiones'}</p></header>
     ${errands}<ul class="tl">${tl}</ul>${over}</section></div>`;
@@ -286,14 +294,14 @@ function vSubj(s) {
   const rows = C.TOPICS[s].map(t => {
     const x = st.topics[t.id], lvl = x ? x.lvl : 3, nc = C.CARDS.filter(c => c.t === t.id).length;
     return `<li><span class="luz s${lvl}" aria-label="${LV[lvl]}"></span><span class="n"><b>${esc(t.n)}</b><small>${x ? `${LV[lvl]} · repaso ${E.fmtShort(x.due, d)}` : 'Sin empezar'}</small></span>
-      <span class="bts">${t.g ? `<button class="mini" data-act="free" data-t="${t.id}" data-tool="gen">Practicar</button>` : ''}${nc ? `<button class="mini" data-act="free" data-t="${t.id}" data-tool="cards">Tarjetas</button>` : ''}${t.guide ? `<button class="mini" data-act="free" data-t="${t.id}" data-tool="guide">Guía</button>` : ''}</span></li>`;
+      <span class="bts">${t.g ? `<button class="mini" data-act="free" data-t="${t.id}" data-tool="gen">Practicar</button>` : ''}${nc ? `<button class="mini" data-act="free" data-t="${t.id}" data-tool="cards">Tarjetas</button>` : ''}${t.tool && TOOLS[t.tool] ? `<button class="mini" data-act="free" data-t="${t.id}" data-tool="${t.tool}">${TOOL_N[t.tool] || 'Abrir'}</button>` : ''}${t.guide && !t.tool ? `<button class="mini" data-act="free" data-t="${t.id}" data-tool="guide">Guía</button>` : ''}</span></li>`;
   }).join('');
   const errs = st.errors.filter(e => e.s === s).slice(-12).reverse();
   const due = dueItems(d), nd = due.cards.filter(c => c.s === s).length + due.errs.filter(e => e.s === s).length;
   const errList = errs.length ? `<ul class="errores">${errs.map(e => `<li${e.fixed ? ' class="hecha"' : ''}><span>${e.kind === 'gen' ? esc((C.GENS[e.gid] || {}).n || 'Ejercicio') : esc(e.txt)}</span><small>${e.fixed ? 'superado' : `repaso ${E.fmtShort(e.due, d)}`}</small></li>`).join('')}</ul>` : '<p class="tenue">Aquí aparecen solos los ejercicios que falles. También puedes apuntar errores tuyos.</p>';
   return `<p class="miga"><a href="#asignaturas">Asignaturas</a> / ${sj.n}</p><div class="subj" style="--c:${col(s)}"><h1 class="titulo">${sj.n} <small>${sj.lvl}</small></h1>
     <div class="dos"><section class="panel"><h2>Temas</h2>${en ? '<p class="tenue">Ejercicios y tarjetas en inglés, como en el examen, con una ayuda en español.</p>' : ''}<ul class="temas">${rows}</ul></section>
-    <div class="col"><section class="panel"><h2>El examen</h2><table class="tabla"><tbody>${ex.parts.map(x => `<tr><td>${x[0]}</td><td>${x[1]}</td><td class="num">${x[2]}</td></tr>`).join('')}</tbody></table>
+    <div class="col">${panel('asignatura', s)}<section class="panel"><h2>El examen</h2><table class="tabla"><tbody>${ex.parts.map(x => `<tr><td>${x[0]}</td><td>${x[1]}</td><td class="num">${x[2]}</td></tr>`).join('')}</tbody></table>
       <p>Para un 6 hace falta en torno al <b>${ex.cut[0]} %</b>; para un 7, el <b>${ex.cut[1]} %</b>.</p><p class="fuente">${C.SOURCE}</p></section>
     <section class="panel"><h2>Cuaderno de errores</h2>${errList}${nd ? `<p><button class="pri" data-act="review">Repasar lo que toca hoy (${nd})</button></p>` : ''}
       <form data-form="err" data-s="${s}" class="row"><input name="txt" required placeholder="Apunta un error para repasarlo" aria-label="Error para repasar"><button class="sec">Apuntar</button></form></section></div></div></div>`;
@@ -305,7 +313,7 @@ function entregaCard(e, c, d) {
   return `<article class="entrega panel" style="--c:${col(e.s)}"><header><div><p class="sjn">${esc(sname(e.s))}</p><h3>${esc(e.n)}</h3><p class="cuando">${when}</p></div><span class="riesgo r-${r.lvl.replace(' ', '-')}">${RISK[r.lvl]}</span></header>
     ${e.nota ? `<p class="nota-e">${esc(e.nota)}</p>` : ''}
     <div class="barra" role="progressbar" aria-label="Pasos hechos" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${done}"><span style="width:${tot ? (done / tot) * 100 : 0}%"></span></div>
-    <ol class="pasos-e">${e.pasos.map(p => `<li><button class="tick${p.done ? ' on' : ''}" data-act="step" data-id="${esc(p.id)}" aria-pressed="${p.done}"><span class="box"></span><span>${esc(p.n)}<small>${p.fecha ? ` · ${E.fmtShort(p.fecha, d)}` : ''} · ${p.min || 45} min</small></span></button></li>`).join('')}</ol>
+    <ol class="pasos-e">${e.pasos.map(p => `<li><button class="tick${p.done ? ' on' : ''}" data-act="step" data-id="${esc(p.id)}" aria-pressed="${p.done}"><span class="box"></span><span>${esc(p.n)}<small>${p.done && p.fecha ? ` · ${E.fmtShort(p.fecha, d)}` : ''} · ${p.min || 45} min</small></span></button>${p.done ? '' : `<input class="pin" type="date" data-chg="stepdate" data-id="${esc(p.id)}" value="${esc(p.fecha || '')}" min="${d}"${e.fecha && e.fecha >= d ? ` max="${e.fecha}"` : ''} aria-label="Día para hacer: ${esc(p.n)}" title="Elige el día de este paso. Vacío: Rumbo lo reparte solo.">`}</li>`).join('')}</ol>
     <footer><label class="cambiar-f">${e.fecha ? 'Cambiar fecha' : 'Poner fecha'} <input type="date" value="${e.fecha || ''}" data-chg="setdate" data-id="${esc(e.id)}"></label>
     ${C.GUIDES[e.g] ? `<button class="mini" data-act="eguide" data-id="${esc(e.id)}">Ver guía</button>` : ''}${e.mio ? `<button class="mini" data-act="dismiss" data-id="${esc(e.id)}">Quitar</button>` : ''}</footer></article>`;
 }
@@ -332,7 +340,7 @@ function vAjustes() {
   const R = st.settings.ritmo, T = st.settings.tema, cps = S.copies();
   const radio = (name, val, cur, label, sub) => `<label class="radio"><input type="radio" name="${name}" value="${val}" data-chg="${name}"${cur === val ? ' checked' : ''}><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span></label>`;
   const file = label => `<label class="btn sec">${label}<input type="file" accept=".json,application/json" data-chg="file" hidden></label>`;
-  return `<h1 class="titulo">Ajustes</h1><div class="ajustes">
+  return `<h1 class="titulo">Ajustes</h1><div class="ajustes">${panel('ajustes')}
     <section class="panel"><h2>Ritmo</h2><p class="tenue">Cuánto de tu tiempo de estudio llena Rumbo.</p>${radio('ritmo', 'suave', R, 'Suave', '75 % del tiempo')}${radio('ritmo', 'normal', R, 'Normal', '90 % del tiempo')}${radio('ritmo', 'intenso', R, 'Intenso', 'Todo el tiempo')}</section>
     <section class="panel"><h2>Aspecto</h2>${radio('tema', 'auto', T, 'Automático', 'Como tu Mac')}${radio('tema', 'claro', T, 'Claro')}${radio('tema', 'oscuro', T, 'Oscuro')}</section>
     <section class="panel"><h2>Copias de seguridad</h2><p>Rumbo guarda una copia automática cada día (las 7 últimas). Además, una vez por semana, guarda una copia en un archivo.</p>
@@ -353,13 +361,14 @@ function vAjustes() {
 function vWelcome() {
   return `<main id="main" class="bienvenida" tabindex="-1"><div class="b-card"><h1>Rumbo</h1><p class="lead">Tu plan día a día hasta los exámenes de mayo: qué toca, cuánto tiempo y por qué.</p>
     <label class="soltar"><input type="file" accept=".json,application/json" data-chg="file" hidden><b>Arrastra aquí «Mi plan de Rumbo.json»</b><span>o haz clic para elegirlo. Está en la carpeta Rumbo de tu Escritorio.</span></label>
-    <p class="tenue">Tu plan y tu progreso se guardan solo en este ordenador.</p><button class="ghost" data-act="noplan">Empezar sin plan</button></div></main>`;
+    <p class="tenue">Tu plan y tu progreso se guardan solo en este ordenador.</p>${panel('bienvenida') || '<button class="ghost" data-act="noplan">Empezar sin plan</button>'}</div></main>`;
 }
 function render() {
   const app = $('#app');
-  if (!st.plan && !st.started) { app.innerHTML = vWelcome(); return; }
-  const v = { hoy: vHoy, plan: vPlan, asignaturas: vAsig, entregas: vEntregas, usf: vUsf, ajustes: vAjustes }[ui.view] || vHoy;
-  app.innerHTML = `${top()}<main id="main" tabindex="-1">${v()}</main>`;
+  if (!st.plan && !st.started && !PV[ui.view]) { app.innerHTML = vWelcome(); hook('afterRender', 'bienvenida'); return; }
+  const v = { hoy: vHoy, plan: vPlan, asignaturas: vAsig, entregas: vEntregas, usf: vUsf, ajustes: vAjustes, ...PV }[ui.view] || vHoy;
+  app.innerHTML = !st.plan && !st.started ? `<main id="main" tabindex="-1">${v()}</main>` : `${top()}<main id="main" tabindex="-1">${v()}</main>`;
+  hook('afterRender', ui.view);
 }
 
 // ---------- Modo concentración ----------
@@ -382,7 +391,8 @@ function openFocus(m) {
   let tool = m.tool || 'guide', t = m.t, g = m.g;
   const s = m.s || 'otro';
   if (tool === 'mix') { const pk = C.TOPICS[s] ? C.pickMission(s, today(), m.min, st.topics) : { tool: 'guide', g: 'paso' }; tool = pk.tool; t = pk.t; g = pk.g; }
-  if (tool === 'sim') { tool = 'guide'; g = 'sim'; }
+  if (tool === 'sim' && !(TOOLS.sim && TOOLS.sim.can && TOOLS.sim.can(s))) { tool = 'guide'; g = 'sim'; }
+  if (!['gen', 'cards', 'review', 'guide'].includes(tool) && !TOOLS[tool]) { tool = 'guide'; }
   if (tool === 'gen' && !(C.topicById(t) || {}).g) tool = 'guide';
   if (tool === 'cards' && !t) tool = 'guide';
   if (tool === 'guide' && !C.GUIDES[g]) g = (C.topicById(t) || {}).guide || 'paso';
@@ -391,6 +401,7 @@ function openFocus(m) {
   if (tool === 'gen') { f.n = m.kind === 'mates' ? 2 : Math.max(3, Math.round(m.min / 8)); nextProblem(f); }
   if (tool === 'cards') f.queue = cardsFor(s, t);
   if (tool === 'review') { f.queue = reviewQueue(); prepReview(f); }
+  if (TOOLS[tool] && TOOLS[tool].init) TOOLS[tool].init(f);
   ui.focus = f; renderFocus(); focusFirst();
 }
 const focusFirst = () => setTimeout(() => { const el = $('#fbody input:not([disabled]), #fbody .pri, #fbody button'); if (el) el.focus(); }, 0);
@@ -420,7 +431,7 @@ function renderFocus() {
 }
 function renderFocusBody() { const b = $('#fbody'); if (b && ui.focus) b.innerHTML = focusBody(ui.focus); }
 function fmtAns(pt, en) {
-  const v = C.num(pt.answer, en ? 'en' : 'es', pt.exact ? 0 : C.dec3(pt.answer));
+  const v = C.num(pt.answer, en ? 'en' : 'es', C.ansDec(pt));
   return pt.unit === '%' ? `${v}${en ? '%' : ' %'}` : pt.unit === '€' || pt.unit === '$' ? (en ? `${pt.unit}${v}` : `${v} ${pt.unit}`) : pt.unit ? `${v} ${pt.unit}` : v;
 }
 function genHTML(f, label, next) {
@@ -447,6 +458,7 @@ function cardHTML(c, f, label) {
       : '<p class="tenue">Respóndela en voz alta o en un papel antes de mirar.</p><div class="row"><button class="pri" data-act="flip">Ver respuesta</button></div>'}</div>`;
 }
 function focusBody(f) {
+  if (TOOLS[f.tool]) return TOOLS[f.tool].body(f);
   if (f.tool === 'gen') {
     if (f.k >= f.n) return finHTML(`${f.n} problemas hechos`, `${f.ok} a la primera.`, '<button class="sec" data-act="more">Uno más</button>');
     const all = f.prob.p.parts.every((_, j) => f.prob.res[j] === true) || f.prob.shown;
@@ -530,7 +542,7 @@ function toast(msg, action, label = 'Deshacer', ms) {
   clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms || (action ? 8000 : 4000));
 }
 function applyTheme() {
-  const t = st.settings.tema;
+  const t = qs.get('tema') || st.settings.tema; // ?tema=claro solo para pruebas
   if (t === 'auto') delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = t;
   try { localStorage.setItem('rumbo.tema', t); } catch { /* nada */ }
 }
@@ -546,8 +558,8 @@ function handleJson(data) {
 }
 function readFile(file) { if (file) file.text().then(t => handleJson(JSON.parse(t))).catch(() => toast('No he podido leer ese archivo.')); }
 function quickAdd() {
-  const d = today(), opts = Object.entries(C.SUBJ).filter(([k]) => k !== 'repaso').map(([k, v]) => `<option value="${k}">${v.n}</option>`).join('');
-  const dl = dialog(`<h2>Apuntar</h2><label class="lbl" for="qa-t">Escríbelo como lo dirías</label><input id="qa-t" class="qa-t" autocomplete="off" placeholder="examen de mates el jueves">
+  const d = today(), opts = Object.entries(C.SUBJ).filter(([k]) => k !== 'repaso').map(([k, v]) => `<option value="${k}">${k === 'otro' ? 'Ninguna (otra cosa)' : v.n}</option>`).join('');
+  const dl = dialog(`<h2>Apuntar</h2><label class="lbl" for="qa-t">Escríbelo como lo dirías</label><div class="qa-linea"><input id="qa-t" class="qa-t" autocomplete="off" placeholder="examen de mates el jueves"></div>
     <p class="tenue">Por ejemplo: «entregar TOK el 21 a las 9:20» o «hablar con la orientadora mañana».</p>
     <div class="qa-f"><label>Qué<select id="qa-k"><option value="exam">Examen</option><option value="entrega">Entrega</option><option value="task" selected>Tarea</option></select></label><label>Asignatura<select id="qa-s">${opts.replace('value="otro"', 'value="otro" selected')}</select></label><label>Día<input type="date" id="qa-d"></label><label>Hora<input type="time" id="qa-h"></label></div>
     <p class="qa-p" id="qa-p" aria-live="polite"></p><div class="row"><button class="ghost" data-v="x">Cancelar</button><button class="pri" data-v="ok">Guardar</button></div>`, v => {
@@ -573,6 +585,7 @@ function quickAdd() {
     $('#qa-p', dl).textContent = $('#qa-t', dl).value.trim() ? `${KIND[$('#qa-k', dl).value]} · ${sname($('#qa-s', dl).value)} · ${f ? E.fmtLong(f) : 'sin fecha'}${h ? ` a las ${h}` : ''}` : '';
   };
   $('#qa-t', dl).addEventListener('input', upd);
+  Voz.microfono($('#qa-t', dl), msg => { $('#qa-p', dl).textContent = msg; });
   dl.querySelectorAll('select, input[type=date], input[type=time]').forEach(el => el.addEventListener('change', preview));
   $('#qa-t', dl).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-v=ok]', dl).click(); } });
 }
@@ -614,8 +627,8 @@ const ACTS = {
     save(); render();
   },
   cantoday: () => {
-    const d = today(), mon = E.addDays(d, -E.wd(d)), n = Object.keys(st.off).filter(k => k >= mon && k < d).length;
-    dialog(`<h2>Hoy no puedo</h2><p>Sin problema. ¿Qué hacemos con hoy?</p><div class="opciones"><button class="sec" data-v="15">Solo el ejercicio de Mates (15 min)</button><button class="sec" data-v="nada">Nada: hoy descanso</button></div>
+    const d = today(), mon = E.addDays(d, -E.wd(d)), n = Object.keys(st.off).filter(k => k >= mon && k < d).length, jok = comodin(d);
+    dialog(`<h2>Hoy no puedo</h2><p>Sin problema. ¿Qué hacemos con hoy?</p><div class="opciones"><button class="sec" data-v="15">Solo el ejercicio de Mates (15 min): la racha sigue</button><button class="sec" data-v="nada">Nada: hoy descanso${jok ? ' (comodín de la semana: la racha sigue)' : ' (ya usaste el comodín: la racha se corta)'}</button></div>
       ${n ? `<p class="tenue">Esta semana ya van ${n + 1}. Si pasa a menudo, prueba el ritmo suave en Ajustes.</p>` : '<p class="tenue">Lo que no hagas hoy se reparte solo en los próximos días.</p>'}<div class="row"><button class="ghost" data-v="x">Cancelar</button></div>`, v => {
       if (v === 'x') return;
       const prev = st.off[d];
@@ -624,6 +637,28 @@ const ACTS = {
     });
   },
   'undo-off': () => { delete st.off[today()]; todayPlan(true); save(); render(); },
+  tarde: () => { todayPlan(true); save(); render(); badge(); toast('Recolocado: lo que queda empieza ahora.'); },
+  mas: b => {
+    const m = findMission(b.dataset.id); if (!m) return;
+    const d = today(), ds = dayState(d), tom = E.addDays(d, 1), mov = m.ref && (m.ref.p || m.ref.t);
+    const e = m.ref && m.ref.p ? allEntregas().find(x => x.id === m.ref.e) : null, max = e && e.fecha && e.fecha > tom ? e.fecha : '';
+    dialog(`<h2>${esc(m.n)}</h2>${mov ? `<p>¿Qué día la haces?</p><div class="opciones"><button class="sec" data-v="man">Mañana</button></div>
+      <label class="lbl" for="mas-d">Otro día</label><div class="row izqda"><input type="date" id="mas-d" min="${tom}"${max ? ` max="${max}"` : ''}><button class="sec" data-v="dia">Pasar a ese día</button></div><p class="qa-p" id="mas-p" aria-live="polite"></p>`
+      : `<p>Si hoy no te encaja, quítala. El resto del plan de hoy no cambia y el reparto se equilibra solo en los próximos días.</p><div class="opciones"><button class="sec" data-v="quitar">Quitar de hoy</button>${['subj', 'mates'].includes(m.kind) && !isDone(m, ds) ? '<button class="sec" data-v="cambiar">Cambiar de tema</button>' : ''}</div>`}
+      <div class="row"><button class="ghost" data-v="x">Cancelar</button></div>`, (v, dl) => {
+      if (v === 'x') return;
+      if (v === 'cambiar') return void ACTS.change(b);
+      if (v === 'quitar') {
+        (ds.removed || (ds.removed = {}))[m.id] = 1; ds.plan.missions = ds.plan.missions.filter(x => x.id !== m.id); save(); render(); badge();
+        return void toast('Quitada de hoy.', () => { delete ds.removed[m.id]; todayPlan(true); save(); render(); badge(); });
+      }
+      const f = v === 'man' ? tom : $('#mas-d', dl).value;
+      if (!f || f <= d) { $('#mas-p', dl).textContent = 'Elige un día a partir de mañana.'; return false; }
+      const key = m.ref.p ? 'stepDates' : 'dates', id = m.ref.p || m.ref.t, prev = st[key][id];
+      st[key][id] = f; todayPlan(true); save(); render(); badge();
+      toast(`Hecho: la verás el ${fmtMid(f)}.`, () => { if (prev) st[key][id] = prev; else delete st[key][id]; todayPlan(true); save(); render(); badge(); });
+    });
+  },
   libre: b => {
     const d = b.dataset.d, i = st.libres.indexOf(d);
     if (i >= 0) st.libres.splice(i, 1); else st.libres.push(d);
@@ -697,6 +732,7 @@ const CHG = {
   ritmo: el => { st.settings.ritmo = el.value; todayPlan(true); save(); render(); toast('Ritmo cambiado. El plan de hoy se ha recolocado.'); },
   tema: el => { st.settings.tema = el.value; applyTheme(); save(); },
   setdate: el => { const id = el.dataset.id; if (el.value) st.dates[id] = el.value; else delete st.dates[id]; todayPlan(true); save(); render(); },
+  stepdate: el => { const id = el.dataset.id; if (el.value) st.stepDates[id] = el.value; else delete st.stepDates[id]; todayPlan(true); save(); render(); toast(el.value ? `Paso colocado: ${fmtMid(el.value)}.` : 'Ese paso vuelve a repartirse solo.'); },
 };
 const FORMS = {
   err: f => {
@@ -722,7 +758,7 @@ window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.
 window.addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('arrastrando'); readFile(e.dataTransfer.files[0]); });
 function route() {
   const [v, a] = (location.hash.slice(1) || 'hoy').split('/');
-  ui.view = ['hoy', 'plan', 'asignaturas', 'entregas', 'usf', 'ajustes'].includes(v) ? v : 'hoy';
+  ui.view = ['hoy', 'plan', 'asignaturas', 'entregas', 'usf', 'ajustes'].includes(v) || PV[v] ? v : 'hoy';
   ui.arg = a || null;
 }
 window.addEventListener('hashchange', () => { route(); render(); window.scrollTo(0, 0); const m = $('#main'); if (m) m.focus({ preventScroll: true }); });
@@ -732,8 +768,43 @@ function prune() { // los días de hace más de un mes guardan solo lo hecho
   const lim = E.addDays(today(), -30);
   for (const [d, ds] of Object.entries(st.days)) if (d < lim && ds.plan) delete ds.plan;
 }
+// ---------- Módulos: semana.js, progreso.js y herramientas.js se enchufan aquí ----------
+// Cada módulo exporta setup(api) y devuelve { views, acts, chg, forms, panels, tools, afterRender, init }.
+const api = {
+  get st() { return st; }, ui, qs, E, C, S, $, esc, md, cap, col, sname, uid, today, now, nowMin, fmtMid, fmtAns, RISK, LV, BOX,
+  save, saveNow: () => S.saveNow(st), render, toast, dialog, go: h => { location.hash = h; },
+  P, ctx, allEntregas, allExams, allTasks, libres, recentMin, dueItems, dayState, isDone, todayPlan, replan: () => todayPlan(true),
+  complete, uncomplete, badge, bridge, dayStatus, streak: () => streak(today(), new Set(libres())), exportar,
+  focus: () => ui.focus, openFocus, closeFocus, renderFocus, renderFocusBody, focusFirst, elapsed, grade, feel,
+  addError: e => { st.errors.push({ id: uid('r'), d: today(), due: E.addDays(today(), 2), n: 0, ...e }); save(); },
+};
+const PV = {}, PANELS = [], TOOLS = {}, HOOKS = [];
+for (const M of [Semana, Progreso, Herr, Ics]) {
+  let r = {};
+  try { r = (M.setup && M.setup(api)) || {}; } catch (err) { console.error('Rumbo: un módulo no ha arrancado', err); }
+  Object.assign(PV, r.views || {}); Object.assign(ACTS, r.acts || {}); Object.assign(CHG, r.chg || {}); Object.assign(FORMS, r.forms || {}); Object.assign(TOOLS, r.tools || {});
+  if (r.panels) PANELS.push(r.panels);
+  HOOKS.push(r);
+}
+function panel(name, ...args) { return PANELS.map(p => { try { return p[name] ? p[name](...args) || '' : ''; } catch (err) { console.error(err); return ''; } }).join(''); }
+function hook(name, ...args) { for (const h of HOOKS) if (h[name]) try { h[name](...args); } catch (err) { console.error(err); } }
+
+// Solo para pruebas: con ?demo=1 se inventa progreso de las dos últimas semanas (no toca un perfil con datos reales).
+function seedDemo() {
+  if (st.demo || st.log.length) return;
+  const r = C.makeRng(7), d0 = today(), subs = C.SUBJECT_LIST.map(x => x.id);
+  st.started = E.addDays(d0, -13); st.demo = 1;
+  for (let i = 13; i >= 1; i--) {
+    const d = E.addDays(d0, -i); if (r.chance(0.15)) continue;
+    const ds = st.days[d] = { done: {} };
+    for (const s of [r.pick(subs), r.pick(subs), 'mates']) { const id = `demo:${s}:${i}`; ds.done[id] = 1; st.log.push({ d, s, min: s === 'mates' ? 15 : r.int(25, 50, 5), id }); }
+  }
+  Object.values(C.TOPICS).flat().forEach((t, i) => { if (i % 3 === 0) st.topics[t.id] = { lvl: i % 2, due: E.addDays(d0, i % 4), n: 1, last: E.addDays(d0, -3) }; });
+  st.errors.push({ id: 'demo-e1', kind: 'txt', txt: 'Confundo margen bruto y margen de beneficio', s: 'business', d: E.addDays(d0, -3), due: d0, n: 0 });
+  save();
+}
 function init() {
-  ui.day = today(); prune(); S.dailyCopy(st, ui.day); applyTheme(); route(); render(); badge();
+  ui.day = today(); if (qs.get('demo')) seedDemo(); prune(); S.dailyCopy(st, ui.day); applyTheme(); route(); render(); badge(); hook('init');
   if (qs.get('plan')) fetch(qs.get('plan')).then(r => r.json()).then(loadPlan).catch(() => toast('No he podido cargar el plan de prueba.'));
   setInterval(() => {
     const d = today();

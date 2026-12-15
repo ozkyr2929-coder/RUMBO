@@ -9,31 +9,17 @@ export const SUBJ = {
 export const SUBJECT_LIST = ['business', 'economics', 'lengua', 'mates', 'ingles', 'ess'].map(id => ({ id, ...SUBJ[id] }));
 export const LANG = { business: 'en', economics: 'en', ingles: 'en' };
 
-// ---------- Números ----------
-export function makeRng(seed) {
-  let a = (seed >>> 0) || 0x9e3779b9;
-  const next = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  return { next, int: (lo, hi, step = 1) => lo + step * Math.floor(next() * (Math.floor((hi - lo) / step) + 1)), pick: l => l[Math.floor(next() * l.length)], chance: p => next() < p };
-}
-const group = (s, sep) => s.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
-export function num(x, lang = 'es', dec = 2) {
-  const f = Math.pow(10, dec), r = Math.round(x * f) / f;
-  let [i, d = ''] = Math.abs(r).toFixed(dec).split('.');
-  d = d.replace(/0+$/, '');
-  i = lang === 'en' ? group(i, ',') : i.length > 4 ? group(i, ' ') : i;
-  return (r < 0 ? '−' : '') + i + (d ? (lang === 'en' ? '.' : ',') + d : '');
-}
-export const dec3 = x => (x === 0 ? 0 : Math.max(0, 2 - Math.floor(Math.log10(Math.abs(x)))));
-const es = (x, d = 2) => num(x, 'es', d), en = (x, d = 2) => num(x, 'en', d);
-const es3 = x => num(x, 'es', dec3(x)), en3 = x => num(x, 'en', dec3(x));
-const par = x => (x < 0 ? `(${es(x)})` : es(x));
-const sum = a => a.reduce((x, y) => x + y, 0);
-const P = (ask, answer, unit = '', o = {}) => ({ ask, answer, unit, ...o });
-function phi(z) { // distribución normal acumulada (Abramowitz y Stegun 7.1.26)
-  const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
-  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z / 2);
-  return z >= 0 ? (1 + y) / 2 : (1 - y) / 2;
-}
+// ---------- Números (en util.js) ----------
+import { makeRng, num, dec3, es, en, es3, en3, par, sum, P, phi, hash } from './util.js';
+export { makeRng, num, dec3 };
+// Contenido extra, un archivo por asignatura (c-*.js).
+import * as XB from './c-business.js';
+import * as XE from './c-economics.js';
+import * as XM from './c-mates.js';
+import * as XS from './c-ess.js';
+import * as XL from './c-lengua.js';
+import * as XI from './c-ingles.js';
+const EXTRA = [XB, XE, XM, XS, XL, XI];
 
 // ---------- Ejercicios generados: números nuevos cada vez ----------
 export const GENS = {
@@ -94,9 +80,9 @@ export const GENS = {
       steps: [`Total net cash flows: ${f.map(x => en(x)).join(' + ')} = €${en(T)}`, `Total net return: ${en(T)} − ${en(cost)} = **€${en(T - cost)}**`, `Average per year: ${en(T - cost)} ÷ 4 = €${en(avg)}`, `ARR = ${en(avg)} ÷ ${en(cost)} × 100 = **${en3(arr)}%**`] };
   } },
   'bus.npv': { s: 'business', n: 'Net present value', make(r) {
-    const DF = [0.909, 0.826, 0.751, 0.683], cost = r.int(6, 20) * 10000, f = [0, 1, 2, 3].map(() => r.int(2, 8) * 5000);
+    const DF = [0.9091, 0.8264, 0.7513, 0.6830], cost = r.int(6, 20) * 10000, f = [0, 1, 2, 3].map(() => r.int(2, 8) * 5000);
     const pv = f.map((x, i) => x * DF[i]), npv = sum(pv) - cost;
-    return { text: `A project costs **€${en(cost)}**. The discount rate is **10%** (discount factors: 0.909, 0.826, 0.751 and 0.683 for years 1 to 4).`, es: 'Valor actual neto (VAN).',
+    return { text: `A project costs **€${en(cost)}**. The discount rate is **10%** (discount factors from the table: 0.9091, 0.8264, 0.7513 and 0.6830 for years 1 to 4).`, es: 'Valor actual neto (VAN).',
       table: { head: ['Year', 'Net cash flow (€)'], rows: f.map((x, i) => [i + 1, en(x)]) },
       parts: [P('Net present value', npv, '€', { abs: 1 })],
       steps: [...pv.map((x, i) => `Year ${i + 1}: ${en(f[i])} × ${DF[i]} = €${en(x)}`), `Total present value: €${en(sum(pv))}`, `NPV = ${en(sum(pv))} − ${en(cost)} = **€${en(npv)}**`, npv >= 0 ? 'Positive NPV: worth doing at 10%.' : 'Negative NPV: not worth it at 10%.'] };
@@ -270,6 +256,11 @@ export const TOPICS = {
     { id: 'ess.8', n: 'Poblaciones humanas y huella', c: 1, guide: 'ess.doc' },
   ],
 };
+for (const X of EXTRA) {
+  for (const [s, list] of Object.entries(X.TOPICS || {})) (TOPICS[s] = TOPICS[s] || []).push(...list);
+  Object.assign(GENS, X.GENS || {});
+}
+TOPICS.ess.sort((x, y) => x.id.localeCompare(y.id)); // temas 1–8 en orden
 export const topicById = id => { for (const list of Object.values(TOPICS)) for (const t of list) if (t.id === id) return t; return null; };
 export const subjectOfTopic = id => Object.keys(TOPICS).find(k => TOPICS[k].some(t => t.id === id)) || null;
 
@@ -379,8 +370,15 @@ const CARD_DATA = [
   ['cas.r', 'Proyecto CAS', 'En grupo, de al menos un mes; puede ser de creatividad, actividad o servicio.', ''],
   ['cas.r', '¿Qué hace falta para cumplir CAS?', 'Los 7 resultados de aprendizaje con pruebas, el proyecto y 3 entrevistas formales.', ''],
 ];
-const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
 const PREFIX = { bus: 'business', eco: 'economics', len: 'lengua', mat: 'mates', ing: 'ingles', ess: 'ess', tok: 'tok', ee: 'ee', cas: 'cas' };
+for (const X of EXTRA) { Object.assign(GUIDES, X.GUIDES || {}); CARD_DATA.push(...(X.CARDS || [])); }
+for (const X of EXTRA) for (const [id, add] of Object.entries(X.EXTEND || {})) { // ampliar temas que ya existen
+  const t = topicById(id); if (!t) continue;
+  if (add.g) t.g = [...(t.g || []), ...add.g];
+  for (const k of ['c', 'guide', 'task', 'tool']) if (add[k] != null && t[k] == null) t[k] = add[k];
+}
+export const DICT = EXTRA.flatMap(X => X.DICT || []); // dictados de inglés (voz del ordenador)
+export const TEXTS = EXTRA.flatMap(X => X.TEXTS || []); // textos para comentar (Lengua)
 export const CARDS = CARD_DATA.map(([t, q, a, help]) => ({ id: `${t}.${hash(q)}`, t, s: PREFIX[t.split('.')[0]], q, a, es: help }));
 
 // ---------- Elegir qué toca de cada asignatura ----------
@@ -395,15 +393,16 @@ export function pickMission(s, date, size, ts = {}, skip = null) {
   const list = (TOPICS[s] || []).filter(t => !sk.includes(t.id));
   if (!list.length) return { n: `${(SUBJ[s] || SUBJ.otro).n}: estudio`, tool: 'guide', g: 'paso' };
   const t = rankTopics(list, date, ts)[0], st = ts[t.id];
-  const modes = [t.g && 'gen', t.c && 'cards', t.guide && 'guide'].filter(Boolean);
+  const modes = [t.g && 'gen', t.c && 'cards', t.tool, t.guide && !t.tool && 'guide'].filter(Boolean);
   const mode = modes[((st && st.n) || 0) % modes.length]; // alterna práctica y teoría según las veces que lo has hecho
   const why = !st ? 'Tema que aún no has trabajado aquí.' : st.lvl === 0 ? 'Tema en rojo: toca reforzarlo.' : st.due <= date ? 'Le toca repaso.' : '';
   if (mode === 'gen') return { n: `${t.n}: ${Math.max(3, Math.round(size / 8))} problemas`, t: t.id, tool: 'gen', why };
   if (mode === 'cards') return { n: `${t.n}: teoría y tarjetas`, t: t.id, tool: 'cards', why };
+  if (mode === t.tool) return { n: t.task || t.n, t: t.id, tool: t.tool, g: t.guide, why };
   return { n: t.task || `${t.n}: ${GUIDES[t.guide].n.toLowerCase()}`, t: t.id, tool: 'guide', g: t.guide, why };
 }
 export function pickMates(date, ts = {}) {
-  const t = rankTopics(TOPICS.mates, date, ts)[0];
+  const t = rankTopics(TOPICS.mates.filter(x => x.g && x.g.length), date, ts)[0]; // solo temas con ejercicios
   return { n: `Ejercicio del día: ${t.n.toLowerCase()}`, t: t.id, tool: 'gen' };
 }
 const SIM_ORDER = ['business', 'economics', 'lengua', 'mates', 'ess', 'ingles'];
@@ -456,6 +455,8 @@ export function readNumber(raw) {
   else c.push(s);
   return c.filter(x => /^-?(\d+\.?\d*|\.\d+)$/.test(x)).map(Number);
 }
+// Decimales con los que se enseña una respuesta: los suficientes para que se acepte si la copias.
+export const ansDec = pt => (pt.exact ? 0 : Math.max(dec3(pt.answer), pt.abs != null ? Math.max(0, Math.ceil(-Math.log10(pt.abs * 2) - 1e-9)) : 0));
 export function check(raw, part) {
   const a = part.answer;
   return readNumber(raw).some(v0 => {

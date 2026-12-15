@@ -1,0 +1,67 @@
+/* Rumbo · Mi semana, asistente y visita guiada */
+a.btn { text-decoration: none; }
+.sem { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr); gap: 20px; align-items: start; margin-top: 14px; }
+.sem-vis { display: grid; grid-template-columns: 44px repeat(7, minmax(0, 1fr)); gap: 6px; }
+.sem-eje { position: relative; margin-top: 34px; height: 403px; }
+.sem-eje span { position: absolute; right: 4px; transform: translateY(-50%); font: 500 12px var(--fc); color: var(--estrecho); }
+.sem-col { display: flex; flex-direction: column; gap: 4px; border-radius: 12px; padding: 0 2px 4px; cursor: pointer; }
+.sem-col.sel { background: color-mix(in srgb, var(--internacional) 9%, transparent); }
+.sem-h { font: 600 15px var(--fc); padding: 4px 0; justify-content: center; border-radius: 8px; height: 30px; text-align: center; }
+.sem-col.sel .sem-h { color: var(--internacional); }
+.sem-cuerpo { position: relative; height: 403px; border-radius: 8px; overflow: hidden; background: var(--campo);
+  background-image: repeating-linear-gradient(to bottom, var(--linea) 0 1px, transparent 1px 50.4px); }
+.sem-cole { position: absolute; inset: 0 0 auto; background: repeating-linear-gradient(135deg, var(--linea) 0 2px, transparent 2px 9px); font: 500 12px var(--fc); color: var(--estrecho); display: grid; place-items: center; }
+.sem-en { position: absolute; left: 3px; right: 3px; border-radius: 6px; background: color-mix(in srgb, var(--entreno) 22%, transparent); border: 1.5px dashed var(--entreno); font: 600 12px var(--fc); color: var(--pacifico); display: grid; place-items: center; }
+.sem-b { position: absolute; left: 3px; right: 3px; border-radius: 6px; background: var(--boton); color: #fff; font: 600 12px/1.1 var(--fc); display: grid; place-items: center; text-align: center; overflow: hidden; }
+.sem-b.ligero { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--internacional) 30%, var(--campo)) 0 4px, color-mix(in srgb, var(--internacional) 16%, var(--campo)) 4px 8px); color: var(--pacifico); border: 1.5px solid var(--internacional); }
+.sem-b.mal { outline: 2.5px solid var(--aviso); outline-offset: 1px; }
+.sem-e { position: absolute; left: 0; right: 0; border-top: 1.5px solid var(--estrecho); }
+.sem-e i { position: absolute; left: 3px; top: 2px; font: 500 11.5px var(--fc); font-style: normal; color: var(--estrecho); white-space: nowrap; background: var(--campo); padding: 0 3px; border-radius: 4px; }
+.sem-e.arriba i { top: -15px; }
+.sem-tot { text-align: center; font: 600 14px var(--fc); }
+.sem-tot small { display: block; font-weight: 500; color: var(--estrecho); font-size: 12px; }
+.sem-total { margin: 14px 0 4px; }
+.sem-ley { display: flex; gap: 18px; flex-wrap: wrap; color: var(--estrecho); font-size: 14px; margin: 12px 0 0; }
+.sem-ley span { display: inline-flex; align-items: center; gap: 7px; }
+.sem-lb { width: 18px; height: 12px; border-radius: 4px; background: var(--boton); display: inline-block; }
+.sem-lb.ligero { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--internacional) 30%, var(--campo)) 0 3px, transparent 3px 6px); border: 1.5px solid var(--internacional); }
+.sem-lb.en { background: color-mix(in srgb, var(--entreno) 22%, transparent); border: 1.5px dashed var(--entreno); }
+.sem-lb.cole { background: repeating-linear-gradient(135deg, var(--borde) 0 2px, transparent 2px 6px); border: 1px solid var(--linea); }
+.sem-ed h2 { margin-bottom: 6px; }
+.sem-ws { margin: 10px 0 0; display: grid; gap: 10px; }
+.sem-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sem-fila label { display: inline-flex; align-items: center; gap: 6px; }
+.sem-fila input[type=time] { padding: 6px 8px; }
+.sem-lig, .sem-chk { font-size: 14.5px; color: var(--pacifico); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.sem-lig input, .sem-chk input { accent-color: var(--internacional); width: 16px; height: 16px; }
+.sem-msg { margin: 4px 0 0; font-size: 14px; min-height: 0; }
+.sem-msg:empty { display: none; }
+.sem-msg.err { color: var(--internacional); font-weight: 600; }
+.sem-msg.aviso { color: var(--aviso); }
+.sem-copiar { margin-top: 14px; border-top: 1px solid var(--linea); padding-top: 10px; }
+.sem-copiar summary { cursor: pointer; font-weight: 600; color: var(--estrecho); }
+.sem-copiar .row { margin-top: 8px; gap: 12px; }
+.sem-evs { display: grid; gap: 12px; margin-top: 10px; }
+.sem-evs li { padding-bottom: 10px; border-bottom: 1px solid var(--linea); }
+.sem-nom { flex: 1; min-width: 180px; }
+.sem-dias { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.sem-barra { position: sticky; bottom: 0; margin: 22px -32px -56px; padding: 12px 32px; background: var(--niebla); border-top: 1px solid var(--linea); display: flex; gap: 12px; align-items: center; justify-content: flex-end; z-index: 5; }
+.sem-barra span { margin-right: auto; color: var(--estrecho); }
+.sem-aj .sem-lista { display: grid; gap: 4px; margin: 8px 0 12px; font-size: 15px; }
+.sem-aj .sem-lista li { display: grid; grid-template-columns: 44px 1fr; gap: 8px; }
+.sem-asis { min-height: 82vh; display: grid; place-items: center; }
+.sem-asis .b-card { width: min(720px, 100%); text-align: left; }
+.sem-asis .b-card h2 { font-size: 26px; margin: 6px 0 12px; }
+.sem-asis .sem-vis { margin: 8px 0; }
+.sem-dots { display: flex; gap: 8px; margin: 0 0 8px; }
+.sem-dots span { width: 9px; height: 9px; border-radius: 50%; background: var(--linea); }
+.sem-dots span.hecho { background: var(--estrecho); }
+.sem-dots span.on { background: var(--internacional); width: 26px; border-radius: 99px; }
+.sem-camp { display: inline-flex; flex-direction: column; gap: 6px; font-weight: 600; margin: 6px 16px 6px 0; }
+.sem-fs { border: 0; padding: 0; margin: 12px 0 4px; display: flex; gap: 14px; flex-wrap: wrap; }
+.sem-fs legend { font-weight: 600; margin-bottom: 6px; }
+.sem-tour { position: fixed; right: 24px; bottom: 24px; z-index: 60; width: min(380px, calc(100vw - 48px)); background: var(--bruma); color: var(--pacifico); border-radius: 16px; padding: 16px 18px 12px; box-shadow: 0 24px 60px rgb(0 0 0 / .28); border: 1.5px solid var(--internacional); }
+.sem-tour p { margin-bottom: 6px; }
+.sem-tour .row { margin-top: 6px; }
+.sem-foco { outline: 3px solid var(--internacional) !important; outline-offset: 4px; border-radius: 10px; position: relative; z-index: 11; }
+@media (max-width: 980px) { .sem { grid-template-columns: 1fr; } .sem-barra { margin-inline: -16px; padding-inline: 16px; } }

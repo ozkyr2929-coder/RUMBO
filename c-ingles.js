@@ -1,0 +1,138 @@
+// Rumbo · contenido extra de English B HL: dictados (Paper 2, comprensión auditiva), tipos de texto y conectores.
+// Todas las frases y tarjetas son originales.
+export const GENS = {};
+export const TOPICS = {
+  ingles: [
+    { id: 'ing.listen', n: 'Paper 2: comprensión auditiva (dictados)', tool: 'dict', task: 'Dictado en inglés: 8 frases con la voz del ordenador' },
+    { id: 'ing.tipos', n: 'Paper 1: tipos de texto', c: 1, guide: 'ing.writing' },
+    { id: 'ing.con', n: 'Conectores y registro', c: 1 },
+  ],
+};
+export const EXTEND = {};
+export const GUIDES = {};
+
+const D = (text, es, tip) => ({ t: 'ing.listen', text, es, ...(tip ? { tip } : {}) });
+export const DICT = [
+  // Identities
+  D("I'd rather speak two languages badly than one perfectly.", 'Prefiero hablar mal dos idiomas que uno perfectamente.', '«I\'d rather» = I would rather: la d casi no se oye.'),
+  D("She's been living abroad since she was fifteen, so she sometimes dreams in English.", 'Vive fuera desde los quince, así que a veces sueña en inglés.', '«She\'s been» es «she has been», no «she is».'),
+  D('What you choose to ignore says as much about you as what you wear.', 'Lo que decides ignorar dice tanto de ti como lo que llevas puesto.'),
+  D('My grandparents would have loved to see how much the town has changed.', 'A mis abuelos les habría encantado ver cuánto ha cambiado el pueblo.', '«would have» suena casi como «would\'ve».'),
+  D("It's not where you're from that matters, but where you're going.", 'No importa de dónde eres, sino adónde vas.'),
+  D('Teenagers who sleep less than eight hours tend to feel more anxious.', 'Los adolescentes que duermen menos de ocho horas suelen sentirse más ansiosos.'),
+  D('He used to hate public speaking, but now he actually enjoys it.', 'Antes odiaba hablar en público, pero ahora en realidad le gusta.', '«used to» se pronuncia /juːstə/; «actually» = en realidad.'),
+  D('Their accent gave them away the moment they started talking.', 'Su acento los delató en cuanto empezaron a hablar.', '«their», «there» y «they\'re» suenan igual: decide por el sentido.'),
+  D("A healthy diet isn't about counting every calorie.", 'Una dieta sana no consiste en contar cada caloría.'),
+  D('We all wear masks of some kind; the question is when we take them off.', 'Todos llevamos algún tipo de máscara; la cuestión es cuándo nos la quitamos.'),
+  D('Social media lets us show a version of ourselves that rarely matches reality.', 'Las redes nos dejan mostrar una versión de nosotros que rara vez coincide con la realidad.'),
+  D('Bilingual children often switch languages in the middle of a sentence.', 'Los niños bilingües a menudo cambian de idioma a mitad de frase.'),
+  // Experiences
+  D('We missed the last train, so we ended up walking home in the rain.', 'Perdimos el último tren, así que acabamos volviendo a casa andando bajo la lluvia.', '«ended up» se oye como una sola palabra: «endedup».'),
+  D('If I had known about the strike, I would have booked an earlier flight.', 'Si hubiera sabido lo de la huelga, habría reservado un vuelo antes.', 'Tercer condicional: «had known» … «would have booked».'),
+  D('The hostel was cheaper than we expected, but the walls were paper-thin.', 'El albergue era más barato de lo esperado, pero las paredes eran de papel.'),
+  D('Travelling alone taught me more than any textbook ever could.', 'Viajar solo me enseñó más de lo que podría cualquier libro de texto.', 'Inglés británico: «travelling» con dos l.'),
+  D('By the time we reached the summit, the clouds had already rolled in.', 'Cuando llegamos a la cima, las nubes ya se habían echado encima.', '«had already» (pasado perfecto): no te comas el «had».'),
+  D('The concert was postponed until the fourteenth of March.', 'El concierto se aplazó hasta el catorce de marzo.', 'Puedes escribir la fecha con cifras: «14th».'),
+  D("I've never been as nervous as on my first day at university.", 'Nunca he estado tan nervioso como el primer día de universidad.'),
+  D('The guide warned us not to feed the monkeys, but nobody listened.', 'El guía nos advirtió que no diéramos de comer a los monos, pero nadie hizo caso.'),
+  D('It took us three hours to get through security at the airport.', 'Tardamos tres horas en pasar el control de seguridad del aeropuerto.'),
+  D('Gap years are becoming more popular among students who feel burnt out.', 'Los años sabáticos son cada vez más populares entre estudiantes quemados.'),
+  D('Whenever I visit my cousins, we end up talking until dawn.', 'Siempre que visito a mis primos acabamos hablando hasta el amanecer.'),
+  D('Looking back, the mistakes I made taught me the most.', 'Mirando atrás, los errores que cometí fueron lo que más me enseñó.'),
+  // Human ingenuity
+  D('The printing press spread ideas faster than any ruler could control them.', 'La imprenta difundió las ideas más rápido de lo que ningún gobernante podía controlarlas.'),
+  D('Engineers are testing concrete that can repair its own cracks.', 'Los ingenieros prueban un hormigón que repara sus propias grietas.'),
+  D('Artificial intelligence can write a poem, but can it mean what it says?', 'La inteligencia artificial puede escribir un poema, pero ¿puede querer decir lo que dice?'),
+  D('Most inventions are improvements on ideas that already existed.', 'La mayoría de los inventos mejoran ideas que ya existían.'),
+  D('The earliest photographs needed hours of light to be exposed.', 'Las primeras fotografías necesitaban horas de luz para impresionarse.'),
+  D('Street art was once seen as vandalism; now it sells for millions.', 'El arte urbano se veía como vandalismo; ahora se vende por millones.', '«once» aquí significa «antes», no «once».'),
+  D('In 2020, scientists developed vaccines in less than a year, which had never happened before.', 'En 2020 los científicos desarrollaron vacunas en menos de un año, algo que nunca había pasado.'),
+  D('Wearable technology could warn patients before a heart attack happens.', 'La tecnología que se lleva puesta podría avisar a los pacientes antes de un infarto.'),
+  D('Some museums now let visitors explore their collections in virtual reality.', 'Algunos museos ya dejan explorar sus colecciones en realidad virtual.'),
+  D('Translation apps are useful, although they still struggle with irony.', 'Las apps de traducción son útiles, aunque todavía les cuesta la ironía.'),
+  D('Without the fridge, our diets would look completely different.', 'Sin la nevera, nuestra dieta sería completamente distinta.'),
+  D('The more we rely on our phones, the less we remember on our own.', 'Cuanto más dependemos del móvil, menos recordamos por nuestra cuenta.', 'Estructura «the more…, the less…».'),
+  // Social organization
+  D('Volunteers make up almost half of the organisation\'s workforce.', 'Los voluntarios son casi la mitad de la plantilla de la organización.', 'Ortografía británica: «organisation».'),
+  D('Students who work part-time often find it hard to keep up with their studies.', 'Los estudiantes que trabajan a media jornada a menudo no llegan a todo en sus estudios.'),
+  D('The meeting has been moved to Thursday afternoon.', 'La reunión se ha pasado al jueves por la tarde.'),
+  D('Remote working has changed what people expect from an office.', 'El teletrabajo ha cambiado lo que la gente espera de una oficina.'),
+  D('A good leader listens more than they speak.', 'Un buen líder escucha más de lo que habla.', '«they» también se usa en singular cuando no se sabe el género.'),
+  D('Unpaid internships make it harder for poorer students to enter some professions.', 'Las prácticas sin sueldo dificultan que los estudiantes con menos recursos entren en algunas profesiones.'),
+  D('Trust in the media has fallen sharply over the last decade.', 'La confianza en los medios ha caído mucho en la última década.'),
+  D('Neighbours who know each other are more likely to help in an emergency.', 'Los vecinos que se conocen ayudan más en una emergencia.'),
+  D('School uniforms are meant to reduce inequality, but critics disagree.', 'El uniforme escolar pretende reducir la desigualdad, pero los críticos no están de acuerdo.'),
+  D("The government's decision was met with protests across the country.", 'La decisión del gobierno provocó protestas en todo el país.'),
+  D('Whether we like it or not, algorithms decide much of what we read.', 'Nos guste o no, los algoritmos deciden gran parte de lo que leemos.', '«whether» (si) suena igual que «weather» (tiempo).'),
+  D('Everyone should be able to vote, regardless of where they live.', 'Todo el mundo debería poder votar, viva donde viva.'),
+  // Sharing the planet
+  D('About a third of the food produced in the world is lost or wasted.', 'Alrededor de un tercio de los alimentos del mundo se pierde o se desperdicia.'),
+  D('Fast fashion encourages us to throw away clothes we have barely worn.', 'La moda rápida nos anima a tirar ropa que apenas hemos usado.'),
+  D('Cities are planting trees to cool their streets during heatwaves.', 'Las ciudades plantan árboles para refrescar las calles en las olas de calor.'),
+  D("If we don't cut emissions now, the cost will be far higher later.", 'Si no reducimos las emisiones ahora, el coste será mucho mayor después.'),
+  D('Electric cars are cleaner to drive, but their batteries need rare minerals.', 'Los coches eléctricos contaminan menos al conducir, pero sus baterías necesitan minerales escasos.'),
+  D('Wolves have returned to parts of Europe where they had disappeared.', 'Los lobos han vuelto a zonas de Europa donde habían desaparecido.'),
+  D('Water is a human right, yet millions of people still walk for hours to find it.', 'El agua es un derecho humano y, aun así, millones de personas caminan horas para conseguirla.', '«yet» aquí significa «sin embargo».'),
+  D('Tourism brings money to small islands, but it also puts pressure on their resources.', 'El turismo lleva dinero a las islas pequeñas, pero también presiona sus recursos.'),
+  D('Recycling helps, but buying less helps even more.', 'Reciclar ayuda, pero comprar menos ayuda todavía más.'),
+  D('Warmer seas are turning coral reefs white.', 'Los mares más cálidos están blanqueando los arrecifes de coral.'),
+  D('Climate refugees are people forced to leave their homes because of environmental change.', 'Los refugiados climáticos son personas obligadas a dejar su casa por cambios en el medio ambiente.'),
+  D('Bees pollinate a large share of the crops we eat.', 'Las abejas polinizan una gran parte de los cultivos que comemos.'),
+  // Trampas de gramática al oído
+  D("I should have told you earlier, but I didn't want to worry you.", 'Debería habértelo dicho antes, pero no quería preocuparte.', '«should have» suena «should\'ve»: nunca «should of».'),
+  D("They're going to leave their bags over there.", 'Van a dejar sus bolsas allí.', 'Tres palabras que suenan igual: «they\'re», «their», «there».'),
+  D("We've lived here for ten years and we've never had a problem.", 'Llevamos diez años viviendo aquí y nunca hemos tenido un problema.'),
+  D('Had she studied harder, she would have passed.', 'Si hubiera estudiado más, habría aprobado.', 'Inversión formal: «Had she…» = «If she had…».'),
+  D('Not only did they win, but they also broke the record.', 'No solo ganaron, sino que además batieron el récord.', 'Tras «Not only» va el auxiliar delante: «did they».'),
+];
+
+const T = (t, q, a, es = '') => [t, q, a, es];
+export const CARDS = [
+  // Errores típicos de hispanohablantes
+  T('ing.err', 'Correct it: "I didn\'t went."', "I didn't go.", 'Tras «didn\'t», el verbo va en infinitivo.'),
+  T('ing.err', 'Correct it: "He said me the answer."', 'He told me the answer.', '«say something», pero «tell someone something».'),
+  T('ing.err', '"Assist" or "attend" a class?', 'Attend a class. ("Assist" = help.)', 'Asistir a clase = attend.'),
+  T('ing.err', 'What does "sensible" mean?', 'Sensato. ("Sensitive" = sensible.)', 'Falso amigo.'),
+  T('ing.err', 'What does "eventually" mean?', 'Al final, finalmente (not "eventualmente").', 'Falso amigo.'),
+  T('ing.err', 'Correct it: "I am living here since 2020."', "I've lived / I've been living here since 2020.", 'Con «since» y «for» hasta ahora: present perfect.'),
+  T('ing.err', 'Correct it: "Is very important to sleep."', 'It is very important to sleep.', 'En inglés el sujeto es obligatorio.'),
+  T('ing.err', 'Correct it: "The most of people think…"', 'Most people think…', 'Sin «the» ni «of».'),
+  T('ing.err', 'Correct it: "I want that you come."', 'I want you to come.', '«want + persona + to + verbo».'),
+  T('ing.err', 'Correct it: "She is more tall than me."', 'She is taller than me.', 'Adjetivos cortos: -er.'),
+  T('ing.err', 'Correct it: "We discussed about the problem."', 'We discussed the problem.', '«discuss» no lleva «about».'),
+  T('ing.err', 'Correct it: "I have done it yesterday."', 'I did it yesterday.', 'Con un tiempo terminado (yesterday, last week): pasado simple.'),
+  T('ing.err', 'What does "lecture" mean?', 'Una clase magistral o conferencia. ("Reading" = lectura.)', 'Falso amigo.'),
+  T('ing.err', 'Correct it: "Can you give me some informations?"', 'Can you give me some information?', '«information», «advice» y «news» son incontables.'),
+  T('ing.err', 'Correct it: "Despite of the rain…"', 'Despite the rain… / In spite of the rain…', ''),
+  T('ing.err', 'Correct it: "I am used to wake up early."', 'I am used to waking up early.', '«be used to» + -ing.'),
+  T('ing.err', 'Correct it: "If I would have time, I would go."', 'If I had time, I would go.', 'Nunca «would» en la parte del «if».'),
+  // Paper 1: tipos de texto
+  T('ing.tipos', 'Paper 1: how is the writing marked?', 'Criterion A Language (12), B Message (12), C Conceptual understanding (6): 30 marks.', 'Los tres criterios del writing.'),
+  T('ing.tipos', 'Conventions of a blog post', 'Catchy title and date, first person, chatty register, addresses readers directly, ends by inviting comments.', 'Blog.'),
+  T('ing.tipos', 'Conventions of an article', 'Headline (and subheading), by-line, hooking introduction, paragraphs with clear topic sentences, register suited to the publication.', 'Artículo.'),
+  T('ing.tipos', 'Conventions of a speech', 'Greets the audience, signposts ("Firstly…", "Let me turn to…"), rhetorical questions, repetition, thanks the audience at the end.', 'Discurso.'),
+  T('ing.tipos', 'Conventions of a formal email or letter', '"Dear Mr/Ms + surname", purpose in the first paragraph, formal register without contractions, "Yours sincerely" (or "Yours faithfully" after "Dear Sir or Madam").', 'Carta o email formal.'),
+  T('ing.tipos', 'Conventions of a review', 'Title, what is reviewed (and basic details), short summary without spoilers, opinion backed by reasons, recommendation or rating.', 'Reseña.'),
+  T('ing.tipos', 'Conventions of a report', 'Title, purpose in the introduction, headings, findings in neutral language, conclusion with recommendations.', 'Informe.'),
+  T('ing.tipos', 'Conventions of a proposal', 'Addressed to a decision-maker, aim, background, plan in steps, benefits, budget or needs, call to action.', 'Propuesta.'),
+  T('ing.tipos', 'Conventions of a diary or journal entry', 'Date, first person, informal register, feelings and reflection, sometimes addresses the diary.', 'Diario.'),
+  T('ing.tipos', 'Conventions of a leaflet or brochure', 'Eye-catching title, headings, bullet points, imperatives, direct "you", contact details.', 'Folleto.'),
+  T('ing.tipos', 'Conventions of an interview transcript', 'Introduction of the interviewee, Q&A format with names or initials, natural spoken features, closing thanks.', 'Entrevista.'),
+  T('ing.tipos', 'How do you choose the right text type in Paper 1?', 'Look at the audience, purpose and context in the task, then pick the type whose conventions you can show best.', 'Elegir bien el tipo de texto.'),
+  // Conectores y registro
+  T('ing.con', 'A formal way to start a sentence instead of "But"', 'However, … / Nevertheless, …', 'Contraste formal.'),
+  T('ing.con', '"Although" vs "despite"', '"Although" + clause (although it rained); "despite" + noun or -ing (despite the rain).', ''),
+  T('ing.con', 'Three linkers to add ideas', 'Furthermore, moreover, in addition.', 'Añadir.'),
+  T('ing.con', 'Three linkers to show a result', 'Therefore, consequently, as a result.', 'Consecuencia.'),
+  T('ing.con', 'Three linkers for contrast', 'On the other hand, whereas, while.', 'Contraste.'),
+  T('ing.con', 'Where should you avoid contractions?', "In formal texts: reports, proposals, formal letters and essays (write 'do not', not 'don't').", 'Registro formal.'),
+  T('ing.con', 'What is hedging? Give two examples.', 'Softening a claim: "It could be argued that…", "This tends to…", "perhaps".', 'Matizar.'),
+  T('ing.con', 'Formal verb for "put off"', 'Postpone.', 'Phrasal verb → verbo formal.'),
+  T('ing.con', 'Formal verb for "look into"', 'Investigate / examine.', ''),
+  T('ing.con', 'Formal verb for "find out"', 'Discover / establish.', ''),
+  T('ing.con', 'Formal verb for "get better"', 'Improve.', ''),
+  T('ing.con', 'Two ways to sum up at the end', 'In conclusion, … / To sum up, …', 'Concluir.'),
+  // Oral
+  T('ing.oral', 'Two phrases to buy time in the oral', '"That\'s an interesting question…" / "Let me think about that for a moment."', 'Ganar tiempo sin quedarte callado.'),
+  T('ing.oral', 'How do you link the extract to the course?', 'Name the theme it connects to (e.g. Identities), explain how, and compare it with your own experience or culture.', 'Conectar el extracto con los temas.'),
+];
