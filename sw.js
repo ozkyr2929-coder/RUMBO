@@ -1,5 +1,5 @@
 // Rumbo · funciona sin internet. Al subir una versión nueva, cambia VERSION.
-const VERSION = 'rumbo-2026-12-15b';
+const VERSION = 'rumbo-2026-12-15c';
 const FONTS = 'rumbo-fuentes';
 const SHELL = ['./', './index.html', './styles.css', './app.js', './engine.js', './content.js', './store.js', './util.js', './c-business.js', './c-economics.js', './c-mates.js', './c-ess.js', './c-lengua.js', './c-ingles.js', './semana.js', './progreso.js', './herramientas.js', './voz.js', './ics.js', './semana.css', './progreso.css', './herramientas.css', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 

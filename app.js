@@ -188,7 +188,8 @@ function vHoy() {
   const offTxt = st.off[d] ? `<p class="nota-off">Hoy has elegido ${st.off[d] === '15' ? 'hacer solo Mates' : 'descansar'}. <button class="ghost" data-act="undo-off">Volver a mi plan</button></p>` : '';
   let hero;
   if (p.type === 'libre' || (st.off[d] === 'nada' && !ms.length)) hero = `<p class="eti">Hoy</p><h1 class="mision">Día libre</h1><p class="por">Descansa de verdad: también cuenta. ${tomorrowLine()}</p>`;
-  else if (!ms.length) hero = `<p class="eti">Hoy</p><h1 class="mision">Nada planificado</h1><p class="por">Hoy no hay ratos de estudio en tu horario. Si quieres hacer algo, usa «+ Apuntar».</p>`;
+  else if (!ms.length && E.planDay(c, d).missions.length) hero = `<p class="eti ok">Por hoy ya está</p><h1 class="mision">Tu rato de estudio de hoy ya ha pasado</h1><p class="por">Descansa. ${tomorrowLine()}</p>`;
+  else if (!ms.length) hero = `<p class="eti">Hoy</p><h1 class="mision">Nada planificado</h1><p class="por">Hoy no hay ratos de estudio en tu horario. Si quieres hacer algo, usa «+ Apuntar». ${tomorrowLine()}</p>`;
   else if (!cur) hero = `<p class="eti ok">Hecho</p><h1 class="mision">Has terminado las misiones de hoy</h1><p class="por">${tomorrowLine()}</p>`;
   else {
     const isNow = cur.start <= nm && nm < cur.end, later = cur.start > nm;
@@ -213,7 +214,7 @@ function vHoy() {
   }
   if (!drawn) tl += nowLine;
   const errands = p.errands.length ? `<div class="cole"><h3>En el cole</h3><ul class="tl">${p.errands.map(m => missionRow(m, isDone(m, ds), false, 'cole')).join('')}</ul></div>` : '';
-  const over = p.overflow.length ? `<p class="nocabe">Hoy no cabe todo. Pasa a los próximos días: ${p.overflow.map(m => esc(m.n)).join(', ')}.</p>` : '';
+  const over = p.overflow.length && ms.length ? `<p class="nocabe">Hoy no cabe todo. Pasa a los próximos días: ${p.overflow.map(m => esc(m.n)).join(', ')}.</p>` : '';
   const head = p.type === 'cole' ? 'Tu tarde' : p.type === 'libre' ? 'Hoy' : 'Tu día';
   return `${bridge()}<div class="hoy"><section class="izq"><p class="fecha-hoy">${E.fmtLong(d)}${p.type === 'vacaciones' ? ' · Vacaciones' : ''}</p>${hero}${offTxt}
     ${avisos ? `<ul class="avisos">${avisos}</ul>` : ''}${panel('hoy')}
