@@ -9,6 +9,7 @@ import * as Voz from './voz.js';
 import * as Ics from './ics.js';
 import * as Duo from './duolingo.js';
 import * as Cartel from './cartel.js';
+import * as Mb from './mb.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,9 +43,10 @@ const save = () => S.save(st);
 
 // ---------- Datos: el plan personal más lo que apuntas aquí ----------
 const P = () => st.plan || {};
-const allEntregas = () => [...(P().entregas || []), ...st.entregas].filter(e => !st.dismissed[e.id])
+const mbD = () => Mb.convierte((st.mb && st.mb.eventos) || [], P(), today()); // lo que llega de ManageBac
+const allEntregas = () => [...(P().entregas || []), ...st.entregas, ...mbD().entregas].filter(e => !st.dismissed[e.id])
   .map(e => ({ ...e, fecha: st.dates[e.id] || e.fecha || null, pasos: (e.pasos || []).map(p => ({ ...p, fecha: st.stepDates[p.id] || p.fecha || null, done: !!st.steps[p.id] })) }));
-const allExams = () => [...(P().examenes || []), ...st.exams].filter(x => !st.dismissed[x.id]).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
+const allExams = () => [...(P().examenes || []), ...st.exams, ...mbD().examenes].filter(x => !st.dismissed[x.id]).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
 const allTasks = () => [...(P().tareas || []), ...st.tasks].filter(t => !st.dismissed[t.id]).map(t => ({ ...t, fecha: st.dates[t.id] || t.fecha, done: !!st.checks[t.id] }));
 const libres = () => [...new Set([...(P().libres || []), ...st.libres])];
 function recentMin(day) {
@@ -64,7 +66,7 @@ function vacs() {
 function ctx(day) {
   return { today: day, week: st.semana || P().semana, holiday: st.horarioVac || P().horarioVacaciones, eventos: st.eventos || P().eventos, vacaciones: vacs(), programas: P().programas || [], libres: libres(), off: st.off,
     entregas: allEntregas(), examenes: allExams(), tareas: allTasks(), recent: recentMin(day), subjects: C.SUBJECT_LIST, ritmo: st.settings.ritmo,
-    pick: (s, d, z) => C.pickMission(s, d, z, st.topics), pickProg: (...a) => { const h = HOOKS.find(x => x.pickProg); return h ? h.pickProg(...a) || {} : {}; }, pickMates: d => C.pickMates(d, st.topics), sim: C.simFor,
+    pick: (s, d, z) => Mb.elige(st.mbx, st.mbxHechos, s, z, d, today()) || C.pickMission(s, d, z, st.topics), pickProg: (...a) => { const h = HOOKS.find(x => x.pickProg); return h ? h.pickProg(...a) || {} : {}; }, pickMates: d => C.pickMates(d, st.topics), sim: C.simFor,
     dueOn: d => { const x = dueItems(d); return x.cards.length + x.errs.length; } };
 }
 
@@ -90,6 +92,7 @@ function complete(m, min) {
   if (m.kind !== 'free') ds.done[m.id] = 1;
   if (m.ref && m.ref.p) st.steps[m.ref.p] = d;
   if (m.ref && m.ref.t) st.checks[m.ref.t] = d;
+  if (m.tool === 'mbx' && m.t) (st.mbxHechos = st.mbxHechos || {})[m.t] = d; // ficha de ManageBac hecha
   st.log.push({ d, s: m.s || 'otro', min, id: m.id, ...(m.sesion ? { x: m.sesion } : {}) });
   if (!st.started) st.started = d;
   save(); badge();
@@ -413,6 +416,7 @@ function vAjustes() {
   const file = label => `<label class="btn sec">${label}<input type="file" accept=".json,application/json" data-chg="file" hidden></label>`;
   return `<h1 class="titulo">Ajustes</h1><div class="ajustes">${panel('ajustes')}
     <section class="panel"><h2>Ritmo</h2><p class="tenue">Cuánto de tu tiempo de estudio llena Rumbo.</p>${radio('ritmo', 'suave', R, 'Suave', '75 % del tiempo')}${radio('ritmo', 'normal', R, 'Normal', '90 % del tiempo')}${radio('ritmo', 'intenso', R, 'Intenso', 'Todo el tiempo')}</section>
+    ${panelMb()}
     <section class="panel"><h2>Aspecto</h2>${radio('tema', 'auto', T, 'Automático', 'Como tu Mac')}${radio('tema', 'claro', T, 'Claro')}${radio('tema', 'oscuro', T, 'Oscuro')}</section>
     <section class="panel"><h2>Copias de seguridad</h2><p>Rumbo guarda una copia automática cada día (las 7 últimas). Además, una vez por semana, guarda una copia en un archivo.</p>
       <div class="row izqda"><button class="pri" data-act="export">Guardar copia en archivo</button>${file('Recuperar de un archivo')}</div>
@@ -643,7 +647,31 @@ function handleJson(data) {
   }
   toast('Ese archivo no es de Rumbo.');
 }
-function readFile(file) { if (file) file.text().then(t => handleJson(JSON.parse(t))).catch(() => toast('No he podido leer ese archivo.')); }
+function readFile(file) {
+  if (file) file.text().then(t => /^\s*BEGIN:VCALENDAR/.test(t) ? guardaMb(Mb.leeIcs(t), new Date().toISOString(), true) : handleJson(JSON.parse(t))).catch(() => toast('No he podido leer ese archivo.'));
+}
+function panelMb() {
+  const m = st.mb, d = mbD(), n = d.entregas.length + d.examenes.length, cuando = m && m.actualizado ? new Date(m.actualizado) : null;
+  const hora = cuando ? `${fmtMid(E.iso(cuando))} a las ${String(cuando.getHours()).padStart(2, '0')}:${String(cuando.getMinutes()).padStart(2, '0')}` : '';
+  const txt = !m ? 'Todavía no he leído ManageBac. Si el ayudante está instalado en este Mac, pulsa «Actualizar ahora».'
+    : m.ok ? `Conectado. Última copia de ManageBac: ${hora}. Te trae ${n === 1 ? '1 entrega o examen' : `${n} entregas y exámenes`} que no estaban en tu plan.`
+    : `El ayudante del Mac no responde ahora mismo. Uso la copia del ${hora}.`;
+  return `<section class="panel"><h2>ManageBac</h2><p>${txt}</p><p class="tenue">Rumbo mira ManageBac al abrirse y cada 10 minutos. Las tareas nuevas aparecen solas en Entregas, con sus pasos.</p><button class="ghost" data-act="mbsync">Actualizar ahora</button></section>`;
+}
+// ---------- ManageBac: el ayudante del Mac trae el calendario; aquí se guarda y se convierte ----------
+const ocupado = () => ui.focus || document.querySelector('dialog[open], .mic.on') || (document.activeElement && document.activeElement.matches('input, textarea, select'));
+function guardaMb(eventos, actualizado, aviso) {
+  const antes = new Set(mbD().entregas.concat(mbD().examenes).map(x => x.id)), primera = !st.mb || !st.mb.eventos;
+  st.mb = { eventos, actualizado, ok: true, visto: new Date().toISOString() }; save();
+  const nuevas = mbD().entregas.concat(mbD().examenes).filter(x => !antes.has(x.id));
+  if (nuevas.length && !primera) toast(nuevas.length === 1 ? `Nueva de ManageBac: ${nuevas[0].n}` : `${nuevas.length} tareas nuevas de ManageBac.`, () => { location.hash = '#entregas'; }, 'Ver', 9000);
+  else if (aviso) toast(primera ? `ManageBac conectado: ${nuevas.length} entregas y exámenes por delante.` : 'ManageBac al día.');
+  if (!ocupado() || aviso) render();
+}
+async function syncMb(aviso = false) {
+  try { const r = await Mb.pideAlAyudante(); try { st.mbx = await Mb.pideEjercicios(); } catch { /* sin fichas: se queda la lista de antes */ } guardaMb(r.eventos, r.actualizado || new Date().toISOString(), aviso); }
+  catch { if (st.mb) { st.mb.ok = false; save(); } if (aviso) { toast('No encuentro el ayudante de ManageBac en este Mac.'); render(); } }
+}
 function quickAdd(txt = '') {
   const d = today(), opts = Object.entries(C.SUBJ).filter(([k]) => k !== 'repaso').map(([k, v]) => `<option value="${k}">${k === 'otro' ? 'Ninguna (otra cosa)' : v.n}</option>`).join('');
   const dl = dialog(`<h2>Apuntar</h2><label class="lbl" for="qa-t">Escríbelo como lo dirías</label><div class="qa-linea"><input id="qa-t" class="qa-t" autocomplete="off" placeholder="examen de mates el jueves"></div>
@@ -823,6 +851,7 @@ const ACTS = {
 };
 const CHG = {
   file: el => { readFile(el.files[0]); el.value = ''; },
+  mbsync: () => syncMb(true),
   ritmo: el => { st.settings.ritmo = el.value; todayPlan(true); save(); render(); toast('Ritmo cambiado. El plan de hoy se ha recolocado.'); },
   tema: el => { st.settings.tema = el.value; applyTheme(); save(); },
   setdate: el => { const id = el.dataset.id; if (el.value) st.dates[id] = el.value; else delete st.dates[id]; todayPlan(true); save(); render(); },
@@ -874,7 +903,7 @@ const api = {
   addError: e => { st.errors.push({ id: uid('r'), d: today(), due: E.addDays(today(), 2), n: 0, ...e }); save(); },
 };
 const PV = {}, PANELS = [], TOOLS = {}, HOOKS = [];
-for (const M of [Semana, Progreso, Herr, Duo, Ics]) {
+for (const M of [Semana, Progreso, Herr, Duo, Ics, Mb]) {
   let r = {};
   try { r = (M.setup && M.setup(api)) || {}; } catch (err) { console.error('Rumbo: un módulo no ha arrancado', err); }
   Object.assign(PV, r.views || {}); Object.assign(ACTS, r.acts || {}); Object.assign(CHG, r.chg || {}); Object.assign(FORMS, r.forms || {}); Object.assign(TOOLS, r.tools || {});
@@ -908,6 +937,7 @@ function init() {
     if (!busy && ui.view === 'hoy') { render(); badge(); }
   }, 30000);
   setInterval(tickFocus, 1000);
+  syncMb(); setInterval(syncMb, 10 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) syncMb(); });
   let re = 0; window.addEventListener('resize', () => { cancelAnimationFrame(re); re = requestAnimationFrame(escenas); });
   window.addEventListener('scroll', () => document.body.classList.toggle('bajado', scrollY > 30), { passive: true });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);

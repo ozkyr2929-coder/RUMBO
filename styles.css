@@ -497,3 +497,14 @@ form.row input { flex: 1; min-width: 200px; }
   .reglas { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Fichas de ManageBac */
+.mbx-lista { list-style: none; margin: 8px 0 0; padding: 0; }
+.mbx-lista li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--linea); }
+.mbx-lista li:first-child { border-top: 0; }
+.mbx-lista span { min-width: 0; }
+.mbx-lista small { display: block; color: var(--suave); font-size: 13px; margin-top: 2px; }
+.mbx-lista li.ya span { color: var(--suave); }
+.mbx-pasos { margin: 10px 0 16px; padding-left: 22px; line-height: 1.5; }
+.mbx-pasos li + li { margin-top: 6px; }
+.mbx .row { display: flex; flex-wrap: wrap; gap: 10px; }

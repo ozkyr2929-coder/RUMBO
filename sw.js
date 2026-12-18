@@ -1,7 +1,7 @@
 // Rumbo · funciona sin internet. Al subir una versión nueva, cambia VERSION.
-const VERSION = 'rumbo-2026-12-18';
+const VERSION = 'rumbo-2026-12-19';
 const FONTS = 'rumbo-fuentes';
-const SHELL = ['./', './index.html', './styles.css', './app.js', './engine.js', './content.js', './store.js', './util.js', './c-business.js', './c-economics.js', './c-mates.js', './c-ess.js', './c-lengua.js', './c-ingles.js', './semana.js', './progreso.js', './herramientas.js', './voz.js', './ics.js', './duolingo.js', './c-det.js', './cartel.js', './semana.css', './progreso.css', './herramientas.css', './duolingo.css', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable.png'];
+const SHELL = ['./', './index.html', './styles.css', './app.js', './mb.js', './engine.js', './content.js', './store.js', './util.js', './c-business.js', './c-economics.js', './c-mates.js', './c-ess.js', './c-lengua.js', './c-ingles.js', './semana.js', './progreso.js', './herramientas.js', './voz.js', './ics.js', './duolingo.js', './c-det.js', './cartel.js', './semana.css', './progreso.css', './herramientas.css', './duolingo.css', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

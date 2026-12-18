@@ -207,7 +207,9 @@ export function planDay(ctx, date, opts = {}) {
   }
 
   // Reparto justo: minutos de los últimos 14 días entre el peso; nunca la misma asignatura dos veces.
-  const target = (FILL[ctx.ritmo] || FILL.normal) * capTotal;
+  // El día de un examen, solo la mitad: se llega descansado y no se agota la cabeza después.
+  const diaExamen = (ctx.examenes || []).some(x => x.fecha === date) || placed.some(m => /^EXAMEN/.test(m.n || ''));
+  const target = (FILL[ctx.ritmo] || FILL.normal) * capTotal * (diaExamen ? 0.5 : 1);
   const planned = () => placed.reduce((a, m) => a + m.min, 0);
   const subs = (ctx.subjects || []).filter(x => x.w > 0 && x.id !== 'mates');
   const recent = ctx.recent || {};
