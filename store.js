@@ -6,7 +6,8 @@ export function blank() {
   return { v: 1, plan: null, started: null, settings: { ritmo: 'normal', tema: 'auto' }, days: {}, log: [], cards: {}, errors: [],
     topics: {}, steps: {}, tasks: [], exams: [], entregas: [], dates: {}, off: {}, jokers: {}, jdays: {}, libres: [], notes: {}, checks: {}, dismissed: {},
     // segunda tanda: horario propio («Mi semana»), notas, objetivos, repasos semanales, días elegidos para pasos de entregas
-    semana: null, eventos: null, horarioVac: null, notas: [], objetivos: {}, core: {}, reviews: {}, stepDates: {}, tour: 0 };
+    semana: null, eventos: null, horarioVac: null, notas: [], objetivos: {}, core: {}, reviews: {}, stepDates: {}, tour: 0,
+    det: null }; // entrenador de Duolingo: notas, resultados y vocabulario (duolingo.js)
 }
 
 export function load(storage = globalThis.localStorage) {

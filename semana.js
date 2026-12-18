@@ -143,7 +143,7 @@ function vSemana() {
         ${ventanas(dr.week[sel], `d${sel}w`, v)}
         <details class="sem-copiar"><summary>Copiar el ${DIAS[sel].toLowerCase()} a otros días</summary><div class="row izqda">${otros}<button class="mini" data-act="sem-copiar">Copiar</button></div></details></section>
     </div>
-    <div class="dos"><section class="panel"><h2>Vacaciones (de lunes a viernes)</h2><p class="tenue">Los fines de semana usan el horario de sábado y domingo.</p>${ventanas(dr.holiday, 'vw', v)}</section>
+    <div class="dos"><section class="panel"><h2>Vacaciones (de lunes a viernes)</h2><p class="tenue">Los fines de semana usan el horario de sábado y domingo.${(A.P().vacaciones || []).filter(x => x.horario).map(x => ` En ${A.esc(x.n)} manda el horario de tu plan, con tardes; si cambias estas horas, mandan las tuyas.`).join('')}</p>${ventanas(dr.holiday, 'vw', v)}</section>
       <section class="panel"><h2>Tu rutina</h2><p class="tenue">Se ven en la línea del día. «Llegas a casa» y «Entreno hasta las…» sirven además para avisarte si un rato no cuadra.</p><ul class="sem-evs">${evs}</ul>
         <div class="row izqda"><button class="sec" data-act="sem-ev-anadir">+ Añadir</button></div></section></div>
     <div class="sem-barra" id="sem-barra">${barra(v)}</div>`;
@@ -181,18 +181,20 @@ function vAsistente() {
 }
 
 // ---------- Visita guiada (una vez) ----------
-const TOUR = 2;
+const TOUR = 3;
 function tourPasos() {
   if (!A.st.log.length) return [
-    { sel: '.izq .mision', t: 'Aquí ves qué toca ahora, cuánto dura y por qué.' },
-    { sel: '.izq .acciones .pri', t: 'Empezar abre el modo concentración con reloj. Al terminar, dices cómo te ha ido.' },
-    { sel: '.top .apuntar', t: 'Apunta exámenes y entregas como lo dirías: «examen de mates el jueves».' },
+    { sel: '.ahora-toca .mision', t: 'Aquí ves qué toca ahora, cuánto dura y por qué.' },
+    { sel: '.ahora-toca .acciones .pri', t: 'Empezar abre el modo concentración con reloj. Al terminar, dices cómo te ha ido.' },
+    { sel: '.lista .chk', t: 'Marca aquí lo que vas haciendo. Con el botón «⋯» pasas una misión a otro día.' },
+    { sel: '.anadir', t: 'Apunta exámenes y entregas como lo dirías: «examen de mates el jueves». También con el micrófono.' },
   ];
   return [
-    { sel: '.top nav a[href="#progreso"]', t: 'Nuevo: Progreso. Tus horas de la semana, tus notas con la nota del diploma estimada y un repaso de 5 minutos los domingos.' },
-    { sel: '.top a[href="#ajustes"]', t: 'En Ajustes está «Mi semana»: si cambia el entreno o la hora de llegar a casa, lo cambias ahí y el plan se recoloca solo.' },
-    { sel: '.izq .acciones .pri', t: 'Las misiones traen herramientas nuevas: dictados de inglés con la voz del ordenador, comentario de texto guiado para Lengua y simulacros con nota estimada.' },
-    { sel: '.tl li.m .mas, .top .apuntar', t: 'Cada misión tiene un botón «⋯» para pasarla a otro día. Y en «+ Apuntar» también puedes dictar con el micrófono.' },
+    { sel: '.escena', t: 'Rumbo estrena aspecto. Cada cable del puente es un día del curso: los días que cumples se pintan, y el puente vibra cada vez que terminas una misión.' },
+    { sel: '.nav a[href="#duolingo"]', t: 'Nuevo: Duolingo. Las pruebas del examen con su tiempo real, corrección al momento y tus notas para ver cómo subes.' },
+    { sel: '.nav a[href="#plan"]', t: 'En Plan tienes «¿Llego a todo?», con las horas que faltan hasta la solicitud, y las etapas hasta mayo.' },
+    { sel: '.tarde', t: 'Tu tarde, de un vistazo. Si vas con retraso, «Voy tarde: recolocar» mueve lo que queda a partir de ahora.' },
+    { sel: '.anadir', t: '«Añadir lo que sea»: escribe una fecha o dila con el micrófono y Rumbo la apunta.' },
   ];
 }
 function tour(view) {

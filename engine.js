@@ -52,7 +52,8 @@ export function dayInfo(ctx, date) {
   const vac = (ctx.vacaciones || []).find(v => date >= v.desde && date <= v.hasta);
   const base = (ctx.libres || []).includes(date) ? 'libre' : vac ? 'vacaciones' : w >= 5 ? 'finde' : 'cole';
   const week = ctx.week || DEFAULT_WEEK;
-  const windows = base === 'libre' ? [] : base === 'vacaciones' && w < 5 ? (ctx.holiday || HOLIDAY) : (week[w] || []);
+  const windows = base === 'libre' ? [] : base === 'vacaciones' && vac.horario ? (vac.horario[w] || []) // p. ej. Navidad, con tardes
+    : base === 'vacaciones' && w < 5 ? (ctx.holiday || HOLIDAY) : (week[w] || []);
   const events = (ctx.eventos || DEFAULT_EVENTS).filter(e => e.dias.includes(w) && (!e.cole || base === 'cole')).map(e => ({ at: e.at, n: e.n }));
   const off = (ctx.off && ctx.off[date]) || null;
   return { base, type: off ? 'off' : base, windows, events, off };
@@ -88,6 +89,28 @@ function placeTail(slots, items, put, out) {
   for (const m of items) { put(m, at); at += m.min; }
 }
 
+// ---------- Programas: un objetivo con horas cada día durante unas fechas (ahora, Duolingo) ----------
+export const DESTREZAS = ['reading', 'listening', 'writing', 'speaking'];
+const SES_N = { reading: 'Reading', listening: 'Listening', writing: 'Writing', speaking: 'Speaking', test: 'test de práctica completo', calentar: 'calentar, 7 min por destreza', floja: 'tu destreza más floja', vocab: 'vocabulario y errores' };
+export const programasDe = (ctx, date) => (ctx.programas || []).filter(p => date >= p.desde && date <= p.hasta);
+const metaDe = (pr, date, base) => (pr.examenes || []).includes(date) ? 0 : pr.dias && pr.dias[date] != null ? pr.dias[date] : (pr.min && pr.min[base]) || 0;
+const misionDe = (ctx, pr, date, sesion, min, i) => ({ id: `prog:${pr.id}:${i}`, kind: 'prog', s: pr.s || 'otro', n: `${pr.n}: ${SES_N[sesion]}`, sesion, min, must: true, tool: pr.s === 'det' ? 'det' : 'guide', g: pr.g || 'paso', ref: { g: pr.id },
+  why: `${pr.n} es la prioridad hasta el ${fmtShort(pr.hasta)}.`, ...(ctx.pickProg ? ctx.pickProg(pr, sesion, date, i) : {}) });
+// Cuántos bloques tocan hoy: la meta del día, menos lo que ocupan las entregas; como poco, el 40 % de la meta.
+function bloquesDe(ctx, pr, date, base, libre) {
+  const mk = (sesion, min, i) => misionDe(ctx, pr, date, sesion, min, i);
+  if ((pr.examenes || []).includes(date)) return [mk('calentar', 30, 0)];
+  const meta = metaDe(pr, date, base), b = pr.bloque || 50;
+  if (!meta) return [];
+  const nMeta = Math.max(1, Math.round(meta / b)), largo = Math.min(b, Math.round(meta / nMeta / 5) * 5);
+  const n = Math.min(nMeta, Math.max(Math.ceil(nMeta * 0.4), Math.floor((libre + 10) / (largo + 10))));
+  const k = Math.max(0, diffDays(pr.desde, date)), dest = DESTREZAS.map((_, i) => DESTREZAS[(k + i) % 4]);
+  const ses = [...((pr.tests || []).includes(date) ? ['test'] : []), ...dest, 'floja', 'vocab'].slice(0, n);
+  return ses.map((x, i) => mk(x, x === 'test' ? Math.max(60, largo) : largo, i));
+}
+// Prioridad dentro del día: el examen de hoy, lo que se entrega hoy, lo de mañana, lo fijado o vencido y el resto.
+const ordenar = list => list.map((m, i) => [m, i]).sort((a, b) => (a[0].r - b[0].r) || a[1] - b[1]).map(x => x[0]);
+
 // Las misiones de un día: hora, duración y por qué. `from` (minutos) recoloca desde ese momento.
 export function planDay(ctx, date, opts = {}) {
   const info = dayInfo(ctx, date);
@@ -122,14 +145,14 @@ export function planDay(ctx, date, opts = {}) {
 
   const head = [], opt = [], undated = [];
   for (const t of ctx.tareas || []) {
-    if (!t.cole && !t.done && due(t.fecha)) head.push({ id: `task:${t.id}`, kind: 'task', s: t.s || 'otro', n: t.n, min: t.min || 20, must: true, tool: 'guide', g: 'paso', ref: { t: t.id }, why: t.fecha < date ? 'Viene de un día anterior.' : 'La apuntaste para hoy.' });
+    if (!t.cole && !t.done && due(t.fecha)) head.push({ id: `task:${t.id}`, kind: 'task', r: 2, s: t.s || 'otro', n: t.n, min: t.min || 20, must: true, tool: 'guide', g: 'paso', ref: { t: t.id }, why: t.fecha < date ? 'Viene de un día anterior.' : 'La apuntaste para hoy.' });
   }
   for (const e of ctx.entregas || []) {
     const rest = (e.pasos || []).filter(p => !p.done);
     if (!rest.length) continue;
     const left = e.fecha ? diffDays(date, e.fecha) : null;
-    const dueTxt = left === null ? 'fecha por confirmar' : left < 0 ? 'está vencida' : left === 0 ? 'se entrega hoy' : `se entrega ${fmtShort(e.fecha, date)}${e.hora ? ` a las ${e.hora}` : ''}`;
-    const mk = (p, must) => ({ id: `step:${p.id}`, kind: 'step', s: e.s || 'otro', n: p.n, min: p.min || 45, must, tool: 'guide', g: p.g || e.g || 'paso', ref: { e: e.id, p: p.id }, note: e.nota, why: `${e.n}: ${dueTxt}.` });
+    const dueTxt = left === null ? 'fecha por confirmar' : left < 0 ? 'está vencida' : left === 0 ? (e.s === 'det' ? 'hoy es el último intento' : 'se entrega hoy') : `${e.s === 'det' ? 'último intento el' : 'se entrega'} ${fmtShort(e.fecha, date)}${e.hora ? ` a las ${e.hora}` : ''}`;
+    const mk = (p, must) => ({ id: `step:${p.id}`, kind: 'step', r: p.pri ? -1 : left === 0 ? 0 : left === 1 ? 1 : p.fecha || left < 0 ? 2 : 3, s: e.s || 'otro', n: p.n, min: p.min || 45, must, tool: 'guide', g: p.g || e.g || 'paso', ref: { e: e.id, p: p.id }, note: e.nota, why: `${e.n}: ${dueTxt}.` });
     for (const p of rest) if (p.fecha && due(p.fecha)) head.push(mk(p, true));
     const wait = rest.findIndex(p => p.fecha && p.fecha > date); // un paso pasado a otro día: los que van detrás esperan
     const free = (wait < 0 ? rest : rest.slice(0, wait)).filter(p => !p.fecha);
@@ -142,17 +165,29 @@ export function planDay(ctx, date, opts = {}) {
       else { if (i === 0 && left <= 28) opt.push(mk(free[i], false)); break; }
     }
   }
+  const progs = programasDe(ctx, date), prep = [];
   for (const x of ctx.examenes || []) {
-    const k = x.fecha ? diffDays(date, x.fecha) : -1;
-    if (k === 6 || k === 3 || k === 2 || k === 1) head.push({ id: `exam:${x.id}:${k}`, kind: 'exam', s: x.s || 'otro', n: `Prepara: ${x.n}`, min: k === 1 ? 50 : 40, must: true, tool: 'mix', why: `Examen ${fmtShort(x.fecha, date)}: ${k === 1 ? 'es mañana' : `faltan ${k} días`}.` });
+    const k = x.fecha && x.prep !== false ? diffDays(date, x.fecha) : -1;
+    if (k === 6 || k === 3 || k === 2 || k === 1) prep.push({ k, r: k === 1 ? 1 : 3, id: `exam:${x.id}:${k}`, kind: 'exam', s: x.s || 'otro', n: `Prepara: ${x.n}`, min: k === 1 ? 50 : 40, must: true, tool: 'mix', why: `Examen ${fmtShort(x.fecha, date)}: ${k === 1 ? 'es mañana' : `faltan ${k} días`}.` });
   }
-  if (wd(date) === 5 && ctx.sim) {
+  head.push(...prep.sort((a, b) => a.k - b.k).slice(0, Math.max(1, Math.floor(capTotal / 55)))); // con muchos exámenes juntos, primero los más cercanos
+  if (wd(date) === 5 && ctx.sim && !progs.length) {
     const sm = ctx.sim(date);
-    if (sm) head.push({ id: 'sim', kind: 'sim', min: 60, must: true, tool: 'sim', g: 'sim', why: 'Sábado de simulacro: con reloj, como en el examen.', ...sm });
+    if (sm) head.push({ id: 'sim', kind: 'sim', r: 3, min: 60, must: true, tool: 'sim', g: 'sim', why: 'Sábado de simulacro: con reloj, como en el examen.', ...sm });
   }
 
-  let stepMin = 0;
-  for (const m of head) { const r = putHead(slots, m, put); if (!r) out.overflow.push(m); else if (m.kind === 'step') stepMin += r.min; }
+  let cola = ordenar(head), stepMin = 0;
+  if (progs.length) {
+    const ocupado = head.reduce((a, m) => a + m.min + (m.min >= 45 ? 10 : 0), 0), libre = slots.filter(x => !x.light).reduce((a, x) => a + x.e - x.s, 0);
+    const bl = progs.flatMap(pr => bloquesDe(ctx, pr, date, info.base, libre - ocupado)), calentar = bl.filter(m => m.sesion === 'calentar');
+    const ya = cola.filter(m => m.r <= 1), resto = cola.filter(m => m.r > 1), bs = bl.filter(m => m.sesion !== 'calentar');
+    cola = [...calentar, ...ya];
+    for (let i = 0; i < Math.max(bs.length, resto.length); i++) { if (bs[i]) cola.push(bs[i]); if (resto[i]) cola.push(resto[i]); } // alterna: uno de Duolingo, uno de otra cosa
+  }
+  for (const m of cola) {
+    const r = putHead(slots, m, put);
+    if (!r) { if (m.kind !== 'prog' && m.kind !== 'exam') out.overflow.push(m); } else if (m.kind === 'step') stepMin += r.min;
+  }
   for (const m of opt) {
     if (stepMin + m.min > 0.6 * capTotal) continue; // como mucho el 60 % de la tarde, salvo urgencia
     const r = putHead(slots, m, put); if (r) stepMin += r.min;
@@ -160,6 +195,15 @@ export function planDay(ctx, date, opts = {}) {
   if (undated.length) {
     const m = undated[Math.abs(diffDays('2026-01-01', date)) % undated.length];
     if (stepMin + m.min <= 0.6 * capTotal) putHead(slots, m, put);
+  }
+
+  // Los huecos que quedan en un día de programa son para el programa, hasta llegar a su meta.
+  for (const pr of progs) {
+    const suyas = () => placed.filter(m => m.kind === 'prog' && m.ref.g === pr.id);
+    for (const x of ['floja', 'vocab']) {
+      const falta = metaDe(pr, date, info.base) - suyas().reduce((a, m) => a + m.min, 0), hueco = Math.max(0, ...slots.filter(q => !q.light).map(q => q.e - q.s)), z = Math.min(pr.bloque || 50, hueco, falta);
+      if (z >= 30 && !suyas().some(m => m.sesion === x)) putHead(slots, misionDe(ctx, pr, date, x, z, suyas().length), put);
+    }
   }
 
   // Reparto justo: minutos de los últimos 14 días entre el peso; nunca la misma asignatura dos veces.
@@ -201,6 +245,17 @@ export function forecast(ctx, from, n, assumeDone = []) {
   return out;
 }
 
+// «¿Llego?»: minutos previstos por grupo entre dos fechas y los pasos con plazo que no caben.
+export function balance(ctx, from, to) {
+  const min = { det: 0, usf: 0, cas: 0, cole: 0, estudio: 0 }, hechos = new Set(), dias = forecast(ctx, from, diffDays(from, to) + 1);
+  for (const d of dias) for (const m of d.missions) {
+    if (m.ref && m.ref.p) hechos.add(m.ref.p);
+    min[m.s === 'det' || m.s === 'usf' || m.s === 'cas' ? m.s : ['step', 'task'].includes(m.kind) ? 'cole' : 'estudio'] += m.min;
+  }
+  const fuera = (ctx.entregas || []).flatMap(e => (e.pasos || []).filter(p => !p.done && !hechos.has(p.id) && ((p.fecha && p.fecha <= to) || (e.fecha && e.fecha <= to))).map(p => ({ e: e.n, p: p.n, min: p.min || 45 })));
+  return { min, total: Object.values(min).reduce((a, x) => a + x, 0), fuera, dias };
+}
+
 export function riskOf(ctx, e, today) {
   const need = (e.pasos || []).filter(p => !p.done).reduce((a, p) => a + (p.min || 45), 0);
   if (!need) return { lvl: 'hecha', need: 0 };
@@ -218,7 +273,7 @@ const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const SUBJ_RX = [
   ['business', /\b(business|empresa|bm)\b/], ['economics', /\b(econ\w*|eco)\b/], ['lengua', /\b(lengua|espanol|castellano|literatura)\b/],
   ['mates', /\b(mates|matematicas|maths?)\b/], ['ingles', /\b(ingles|english)\b/], ['ess', /\b(ess|ambientales)\b/],
-  ['tok', /\b(tok|teoria del conocimiento)\b/], ['ee', /\b(monografia|ee)\b/], ['cas', /\bcas\b/], ['usf', /\b(usf|universidad|san francisco|duolingo)\b/],
+  ['tok', /\b(tok|teoria del conocimiento)\b/], ['ee', /\b(monografia|ee)\b/], ['cas', /\bcas\b/], ['det', /\bduolingo\b/], ['usf', /\b(usf|universidad|san francisco)\b/],
 ];
 const MES_N = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIA_N = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];

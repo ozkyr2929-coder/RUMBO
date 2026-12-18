@@ -7,16 +7,18 @@ import * as Progreso from './progreso.js';
 import * as Herr from './herramientas.js';
 import * as Voz from './voz.js';
 import * as Ics from './ics.js';
+import * as Duo from './duolingo.js';
+import * as Cartel from './cartel.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\[\[(.+?)\]\]/g, '<kbd>$1</kbd>');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-const COL = { business: 'business', economics: 'economics', lengua: 'lengua', mates: 'mates', ingles: 'ingles', ess: 'ess', tok: 'core', ee: 'core', cas: 'core', usf: 'usf' };
-const col = s => `var(--${COL[s] || 'estrecho'})`;
+const COL = { business: 'business', economics: 'economics', lengua: 'lengua', mates: 'mates', ingles: 'ingles', ess: 'ess', tok: 'core', ee: 'core', cas: 'core', usf: 'usf', det: 'usf', repaso: 'repaso' };
+const col = s => `var(--${COL[s] || 'entreno'})`;
 const sname = s => (C.SUBJ[s] || C.SUBJ.otro).n;
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const TABS = [['hoy', 'Hoy'], ['plan', 'Plan'], ['asignaturas', 'Asignaturas'], ['entregas', 'Entregas'], ['usf', 'San Francisco'], ['progreso', 'Progreso']];
+const TABS = [['hoy', 'Hoy'], ['plan', 'Plan'], ['duolingo', 'Duolingo'], ['asignaturas', 'Asignaturas'], ['entregas', 'Entregas'], ['usf', 'San Francisco'], ['progreso', 'Progreso']];
 const TIPO = { cole: 'Cole', finde: 'Fin de semana', vacaciones: 'Vacaciones', libre: 'Libre', off: 'Descanso' };
 const RISK = { bajo: 'Vas bien', medio: 'Justo', alto: 'En riesgo', vencida: 'Vencida', 'sin fecha': 'Sin fecha', hecha: 'Hecha' };
 const LV = ['Me cuesta', 'Regular', 'Lo domino', 'Sin empezar'];
@@ -54,10 +56,15 @@ function dueItems(date) {
   const cards = Object.entries(st.cards).filter(([, v]) => v.due <= date).map(([id]) => C.CARDS.find(c => c.id === id)).filter(Boolean);
   return { cards, errs: st.errors.filter(e => !e.fixed && e.due <= date) };
 }
+// Si cambias las vacaciones en «Mi semana», mandan tus horas y no las que trae el plan.
+function vacs() {
+  const v = P().vacaciones || [], h = st.horarioVac;
+  return h && JSON.stringify(h) !== JSON.stringify(P().horarioVacaciones || E.HOLIDAY) ? v.map(({ horario, ...x }) => x) : v;
+}
 function ctx(day) {
-  return { today: day, week: st.semana || P().semana, holiday: st.horarioVac || P().horarioVacaciones, eventos: st.eventos || P().eventos, vacaciones: P().vacaciones || [], libres: libres(), off: st.off,
+  return { today: day, week: st.semana || P().semana, holiday: st.horarioVac || P().horarioVacaciones, eventos: st.eventos || P().eventos, vacaciones: vacs(), programas: P().programas || [], libres: libres(), off: st.off,
     entregas: allEntregas(), examenes: allExams(), tareas: allTasks(), recent: recentMin(day), subjects: C.SUBJECT_LIST, ritmo: st.settings.ritmo,
-    pick: (s, d, z) => C.pickMission(s, d, z, st.topics), pickMates: d => C.pickMates(d, st.topics), sim: C.simFor,
+    pick: (s, d, z) => C.pickMission(s, d, z, st.topics), pickProg: (...a) => { const h = HOOKS.find(x => x.pickProg); return h ? h.pickProg(...a) || {} : {}; }, pickMates: d => C.pickMates(d, st.topics), sim: C.simFor,
     dueOn: d => { const x = dueItems(d); return x.cards.length + x.errs.length; } };
 }
 
@@ -83,7 +90,7 @@ function complete(m, min) {
   if (m.kind !== 'free') ds.done[m.id] = 1;
   if (m.ref && m.ref.p) st.steps[m.ref.p] = d;
   if (m.ref && m.ref.t) st.checks[m.ref.t] = d;
-  st.log.push({ d, s: m.s || 'otro', min, id: m.id });
+  st.log.push({ d, s: m.s || 'otro', min, id: m.id, ...(m.sesion ? { x: m.sesion } : {}) });
   if (!st.started) st.started = d;
   save(); badge();
 }
@@ -118,6 +125,10 @@ function streak(td, lib) {
   for (let i = 0; i < 400; i++, d = E.addDays(d, -1)) { const s = dayStatus(d, td, lib); if (s === 'hecho') n++; else if (s !== 'libre') break; }
   return n;
 }
+function faltan(td) {
+  const fin = allExams().find(x => x.tipo === 'final' && x.fecha >= td);
+  return { fin, k: Math.max(0, E.diffDays(td, fin ? fin.fecha : P().fin || E.addDays(P().inicio || st.started || td, 150))) };
+}
 function bridge() {
   const p = P(), td = today(), lib = new Set(libres());
   const a = p.inicio || st.started || td, b = p.fin || E.addDays(a, 150), n = Math.max(1, E.diffDays(a, b));
@@ -148,8 +159,7 @@ function bridge() {
     return `<g class="hito${h.fecha < td ? ' pasado' : ''}"><line x1="${x}" x2="${x}" y1="${DECK + 3}" y2="${y - 11}"/><text x="${anchor === 'start' ? x - 4 : anchor === 'end' ? x + 4 : x}" y="${y}" text-anchor="${anchor}">${esc(label)}</text></g>`;
   }).join('');
   const xt = xOf(td);
-  const fin = allExams().find(x => x.tipo === 'final' && x.fecha >= td);
-  const k = fin ? E.diffDays(td, fin.fecha) : E.diffDays(td, b), rk = streak(td, lib);
+  const { fin, k } = faltan(td), rk = streak(td, lib);
   return `<section class="puente panel" aria-label="Tu camino hasta los exámenes">
     <div class="cuenta"><span class="num">${Math.max(0, k)}</span><span class="lab">${fin ? (k === 0 ? 'hoy es el primer examen' : `día${k === 1 ? '' : 's'} para el primer examen`) : 'días hasta final de curso'}</span>${rk >= 2 ? `<span class="racha">Racha: ${rk} días seguidos</span>` : ''}</div>
     <svg viewBox="0 -18 1200 ${DECK + 80}" role="img" aria-label="Puente con un cable por día: ${n} días; los oscuros son días con misiones hechas.">
@@ -160,69 +170,127 @@ function bridge() {
 }
 
 // ---------- Pantallas ----------
-function top() {
-  const on = k => (ui.view === k ? ' class="on" aria-current="page"' : '');
-  return `<header class="top"><a class="marca" href="#hoy">Rumbo</a><nav aria-label="Secciones">${TABS.map(([k, n]) => `<a href="#${k}"${on(k)}>${n}</a>`).join('')}</nav>
-    <button class="pri apuntar" data-act="quick">+ Apuntar</button><a href="#ajustes"${on('ajustes')}>Ajustes</a></header>`;
+const GRUPO = { semana: 'ajustes', repaso: 'progreso', asistente: 'ajustes' };
+function nav() {
+  const on = k => ((GRUPO[ui.view] || ui.view) === k ? ' aria-current="page"' : '');
+  return `<nav class="nav" aria-label="Secciones"><ul>${TABS.map(([k, n]) => `<li><a href="#${k}"${on(k)}>${n}</a></li>`).join('')}</ul>
+    ${ui.view === 'hoy' ? '' : '<button class="apuntar" data-act="quick">+ Apuntar</button>'}<a class="nav-aj" href="#ajustes"${on('ajustes')}>Ajustes</a></nav>`;
 }
-function missionRow(m, done, cur, label) {
-  return `<li class="m${done ? ' hecha' : ''}${cur ? ' cur' : ''}" style="--c:${col(m.s)}"><span class="hora">${label || E.hhmm(m.start)}</span>
-    <button class="chk" data-act="check" data-id="${esc(m.id)}" aria-pressed="${done}" aria-label="${done ? 'Desmarcar' : 'Marcar como hecha'}: ${esc(m.n)}"></button>
-    <button class="mt" data-act="open" data-id="${esc(m.id)}"><small>${esc(sname(m.s))}</small>${esc(m.n)}</button><span class="min">${m.min} min</span>${done ? '' : `<button class="mas" data-act="mas" data-id="${esc(m.id)}" aria-label="Más opciones: ${esc(m.n)}" title="Pasar a otro día o quitar">⋯</button>`}</li>`;
+const marca = '<a class="marca" href="#hoy"><img src="icon.svg" alt="" width="30" height="30">Rumbo</a>';
+const rango = (a, b) => { const x = E.fromIso(a), y = E.fromIso(b || a), m = z => E.MESES_C[z.getMonth()]; return !b || a === b ? `${x.getDate()} ${m(x)}` : x.getMonth() === y.getMonth() ? `${x.getDate()}–${y.getDate()} ${m(y)}` : `${x.getDate()} ${m(x)}–${y.getDate()} ${m(y)}`; };
+const faseDe = d => (P().fases || []).find(f => d >= f.desde && d <= f.hasta) || null;
+function missionRow(m, done, cur, cole) {
+  return `<li class="m${done ? ' hecha' : ''}${cur ? ' cur' : ''}" style="--c:${col(m.s)}"><button class="chk" data-act="check" data-id="${esc(m.id)}" aria-pressed="${done}" aria-label="${done ? 'Desmarcar' : 'Marcar como hecha'}: ${esc(m.n)}" title="${done ? 'Desmarcar' : 'Hecha'}"></button>
+    <button class="mt" data-act="open" data-id="${esc(m.id)}" title="${esc(m.n)}"><b>${esc(m.n)}</b><span>${cole ? '<i>En el cole</i>' : `<time>${E.hhmm(m.start)}</time>`} · ${esc(sname(m.s))} · ${m.min} min</span></button>
+    ${done ? '' : `<button class="mas" data-act="mas" data-id="${esc(m.id)}" aria-label="Más opciones: ${esc(m.n)}" title="Pasar a otro día o quitar">⋯</button>`}</li>`;
 }
 function upcoming(d, c, n = 6) {
   const out = [];
-  for (const x of allExams()) if (x.fecha >= d) out.push({ f: x.fecha, n: x.n, s: x.s });
-  for (const e of allEntregas()) { const r = E.riskOf(c, e, d); if (r.lvl !== 'hecha' && e.fecha) out.push({ f: e.fecha, n: e.n, s: e.s, r }); }
-  for (const t of allTasks()) if (!t.done && t.fecha && t.fecha > d) out.push({ f: t.fecha, n: t.n, s: t.s || 'otro' });
-  return out.sort((a, b) => a.f.localeCompare(b.f)).slice(0, n);
+  for (const x of allExams()) if (x.fecha >= d) out.push({ f: x.fecha, n: x.n, s: x.s, o: 0 });
+  for (const pr of P().programas || []) { const f = (pr.examenes || []).find(x => x >= d); if (f) out.push({ f, n: `${pr.n}: examen`, s: pr.s, o: 0 }); }
+  for (const e of allEntregas()) { const r = E.riskOf(c, e, d); if (r.lvl !== 'hecha' && e.fecha >= d && !(P().programas || []).some(pr => pr.s === e.s)) out.push({ f: e.fecha, n: e.n, s: e.s, r, o: 1 }); }
+  for (const t of allTasks()) if (!t.done && t.fecha && t.fecha > d) out.push({ f: t.fecha, n: t.n, s: t.s || 'otro', o: 2 });
+  return out.sort((a, b) => a.f.localeCompare(b.f) || a.o - b.o).slice(0, n);
 }
 function tomorrowLine() {
   const t = E.addDays(today(), 1), m = E.planDay(ctx(t), t).missions[0];
   return m ? `Mañana empiezas a las ${E.hhmm(m.start)} con: ${esc(m.n)}.` : 'Mañana no hay misiones: descansa.';
 }
+// La tira del día: un bloque por misión, del color de su asignatura, y las horas de tu rutina.
+function tira(p, ms, ds, nm) {
+  const evs = p.events.map(e => ({ ...e, m: m24(e.at) })), ini = Math.min(...evs.map(e => e.m), ...ms.map(m => m.start), 18 * 60), a = Math.floor(ini / 60) * 60, b = Math.max(24 * 60, ...evs.map(e => e.m)), x = m => ((Math.min(b, Math.max(a, m)) - a) / (b - a)) * 100;
+  const W = 410, lab = evs.map(e => { const n = /entren/i.test(e.n) ? 'Entreno' : e.exam ? 'Examen' : /casa/i.test(e.n) ? 'En casa' : e.n, w = Math.max(38, n.length * 7) + 8; return { at: e.at, n, w, x: Math.min(W - w / 2, Math.max(w / 2, (x(e.m) / 100) * W)), t: e.n }; }).sort((u, v) => u.x - v.x);
+  let fin = -1e9; const marcas = lab.filter(l => { if (l.x - l.w / 2 < fin - 4) return false; fin = l.x + l.w / 2; return true; });
+  for (let h = a; h <= b; h += 120) { const q = Math.min(W - 18, Math.max(18, (x(h) / 100) * W)); if (marcas.every(l => Math.abs(l.x - q) > l.w / 2 + 24)) marcas.push({ at: E.hhmm(h % 1440), n: '', w: 36, x: q, t: '', leve: 1 }); }
+  const en = evs.filter(e => /entren/i.test(e.n)).map(e => { const h = /hasta las (\d{1,2}):(\d{2})/i.exec(e.n), z = h ? +h[1] * 60 + +h[2] : e.m + 90; return `<span class="bloque hueco" style="left:${x(e.m)}%;width:${x(z) - x(e.m)}%" title="${esc(e.n)}"></span>`; }).join('');
+  return `<div class="tira" role="img" aria-label="${esc(ms.map(m => `${E.hhmm(m.start)} ${sname(m.s)}`).join(', ') || 'Sin misiones')}. ${esc(evs.map(e => `${e.at} ${e.n}`).join(', '))}."><span class="suelo"></span>${en}${ms.map(m => `<span class="bloque${isDone(m, ds) ? ' ya-h' : ''}" style="left:${x(m.start)}%;width:calc(${(x(m.end) - x(m.start)).toFixed(2)}% - 2px);--c:${col(m.s)}" title="${E.hhmm(m.start)} ${esc(m.n)}"></span>`).join('')}
+    ${marcas.map(l => `<span class="marca-h${l.leve ? ' leve' : ''}" style="left:${((l.x / W) * 100).toFixed(1)}%" title="${esc(l.t)}"><b>${esc(l.at)}</b>${esc(l.n)}</span>`).join('')}${nm >= a && nm <= b ? `<span class="ahora-r${x(nm) > 82 ? ' izq' : ''}" style="left:${x(nm).toFixed(2)}%"><b>${E.hhmm(nm)}</b></span>` : ''}</div>`;
+}
 function vHoy() {
   const d = today(), p = todayPlan(), ds = dayState(d), nm = nowMin(), c = ctx(d);
   const ms = p.missions, pend = ms.filter(m => !isDone(m, ds)), cur = pend.find(m => m.end > nm) || pend[0];
   const left = pend.reduce((a, m) => a + m.min, 0);
-  const offTxt = st.off[d] ? `<p class="nota-off">Hoy has elegido ${st.off[d] === '15' ? 'hacer solo Mates' : 'descansar'}. <button class="ghost" data-act="undo-off">Volver a mi plan</button></p>` : '';
   let hero;
-  if (p.type === 'libre' || (st.off[d] === 'nada' && !ms.length)) hero = `<p class="eti">Hoy</p><h1 class="mision">Día libre</h1><p class="por">Descansa de verdad: también cuenta. ${tomorrowLine()}</p>`;
-  else if (!ms.length && E.planDay(c, d).missions.length) hero = `<p class="eti ok">Por hoy ya está</p><h1 class="mision">Tu rato de estudio de hoy ya ha pasado</h1><p class="por">Descansa. ${tomorrowLine()}</p>`;
-  else if (!ms.length) hero = `<p class="eti">Hoy</p><h1 class="mision">Nada planificado</h1><p class="por">Hoy no hay ratos de estudio en tu horario. Si quieres hacer algo, usa «+ Apuntar». ${tomorrowLine()}</p>`;
-  else if (!cur) hero = `<p class="eti ok">Hecho</p><h1 class="mision">Has terminado las misiones de hoy</h1><p class="por">${tomorrowLine()}</p>`;
+  const di = (eti, t, por, ok = '') => `<p class="ceja${ok}">${eti}</p><h2 class="mision">${t}</h2><p class="por">${por}</p>`;
+  if (p.type === 'libre' || (st.off[d] === 'nada' && !ms.length)) hero = di('Hoy', 'Día libre', `Descansa de verdad: también cuenta. ${tomorrowLine()}`);
+  else if (!ms.length && E.planDay(c, d).missions.length) hero = di('Por hoy ya está', 'Tu rato de estudio ya ha pasado', `Descansa. ${tomorrowLine()}`);
+  else if (!ms.length) hero = di('Hoy', 'Nada planificado', `Hoy no hay ratos de estudio en tu horario. ${tomorrowLine()}`);
+  else if (!cur) hero = di('Hecho', 'Has terminado las misiones de hoy', tomorrowLine());
   else {
     const isNow = cur.start <= nm && nm < cur.end, later = cur.start > nm;
-    hero = `<p class="eti">${isNow ? 'Ahora toca' : later ? `A las ${E.hhmm(cur.start)} toca` : 'Te queda'}</p>
-      <h1 class="mision">${esc(cur.n)}</h1>
-      <p class="meta"><span class="sj" style="--c:${col(cur.s)}">${esc(sname(cur.s))}</span><span>${cur.min} min</span><span>${E.hhmm(cur.start)} a ${E.hhmm(cur.end)}</span></p>
-      <p class="por">${esc(cur.why || '')}</p>
-      <div class="acciones"><button class="pri grande" data-act="open" data-id="${esc(cur.id)}">Empezar</button>${['subj', 'mates'].includes(cur.kind) ? `<button class="sec" data-act="change" data-id="${esc(cur.id)}">Cambiar</button>` : ''}${pend.some(m => m.end <= nm) ? '<button class="sec" data-act="tarde" title="Coloca lo que queda a partir de ahora">Voy tarde: recolocar</button>' : ''}<button class="sec" data-act="cantoday">Hoy no puedo</button></div>`;
+    hero = `<p class="ceja">${isNow ? 'Ahora toca' : later ? `A las ${E.hhmm(cur.start)} toca` : 'Te queda'}</p><h2 class="mision">${esc(cur.n)}</h2>
+      <p class="datos">${esc(sname(cur.s))} · ${cur.min} min · ${E.hhmm(cur.start)} a ${E.hhmm(cur.end)}</p><p class="por" title="${esc(cur.why || '')}">${esc(cur.why || '')}</p>
+      <div class="acciones"><button class="pri grande" data-act="open" data-id="${esc(cur.id)}">Empezar</button>${['subj', 'mates'].includes(cur.kind) ? `<button class="llano" data-act="change" data-id="${esc(cur.id)}">Cambiar</button>` : ''}</div>`;
   }
   const avisos = allEntregas().map(e => [e, E.riskOf(c, e, d)]).filter(([, r]) => r.lvl === 'alto' || r.lvl === 'vencida').slice(0, 2)
-    .map(([e, r]) => `<li>${r.lvl === 'vencida' ? `<b>${esc(e.n)}</b> está vencida: tiene prioridad hasta que la entregues.` : `<b>${esc(e.n)}</b> va justa: quedan ${E.fmtDur(r.need)} de trabajo y se entrega ${E.fmtShort(e.fecha, d)}.`}</li>`).join('');
-  const prox = upcoming(d, c).map(x => `<li style="--c:${col(x.s)}"><span class="fecha">${E.fmtShort(x.f, d)}</span><span class="dot"></span><span class="n">${esc(x.n)}</span><span class="rel">${E.rel(d, x.f)}</span>${x.r ? `<span class="riesgo r-${x.r.lvl.replace(' ', '-')}">${RISK[x.r.lvl]}</span>` : '<span></span>'}</li>`).join('');
+    .map(([e, r]) => `<li>${r.lvl === 'vencida' ? `<b>${esc(e.n)}</b> se entregaba el ${E.fmtShort(e.fecha, d)}. <button class="enlace" data-act="entregado" data-id="${esc(e.id)}">Ya la entregué</button>` : `<b>${esc(e.n)}</b> va justa: quedan ${E.fmtDur(r.need)} y se entrega ${E.fmtShort(e.fecha, d)}.`}</li>`).join('');
+  const grupos = []; for (const x of upcoming(d, c, 40)) { const g = grupos.find(y => y.f === x.f); if (g) g.l.push(x); else grupos.push({ f: x.f, l: [x] }); }
+  const prox = grupos.slice(0, 4).map(g => `<li title="${esc(g.l.map(x => x.n).join(' · '))}"><p class="f">${g.f === d ? 'hoy' : E.fmtShort(g.f, d)}</p><p class="q">${esc(g.l[0].n)}</p><p class="d">${[g.f === d ? '' : E.rel(d, g.f), g.l.length > 1 ? `y ${g.l.length - 1} más` : ''].filter(Boolean).join(' · ')}</p></li>`).join('');
   const lastCopy = st.lastExport || st.started;
-  const copia = st.started && lastCopy && E.diffDays(lastCopy, d) >= 7 ? `<p class="tenue recordatorio">Hace más de una semana que no guardas una copia de tu progreso. <a href="#ajustes">Guardar copia</a></p>` : '';
-
-  const items = [...p.events.map(e => ({ at: m24(e.at), ev: e })), ...ms.map(m => ({ at: m.start, m }))].sort((a, b) => a.at - b.at || (a.ev ? -1 : 1));
-  let tl = '', drawn = false;
-  const nowLine = `<li class="ahora"><span class="hora">${E.hhmm(nm)}</span><span class="linea" aria-label="Ahora"></span></li>`;
-  for (const it of items) {
-    if (!drawn && it.at > nm) { tl += nowLine; drawn = true; }
-    tl += it.ev ? `<li class="ev${it.ev.exam ? ' ex' : ''}"><span class="hora">${esc(it.ev.at)}</span><span class="n">${esc(it.ev.n)}</span></li>` : missionRow(it.m, isDone(it.m, ds), it.m === cur);
+  const copia = st.started && lastCopy && E.diffDays(lastCopy, d) >= 7 ? `<p class="recordatorio">Hace más de una semana que no guardas una copia de tu progreso. <a href="#ajustes">Guardar copia</a></p>` : '';
+  const off = st.off[d] ? `<p class="recordatorio">Hoy has elegido ${st.off[d] === '15' ? 'hacer solo Mates' : 'descansar'}. <button class="enlace" data-act="undo-off">Volver a mi plan</button></p>` : '';
+  const ex = p.events.filter(e => e.exam).map(e => `<p class="ex-hoy"><b>${esc(e.at)}</b> ${esc(e.n)}</p>`).join('');
+  // En el cole van primero los recados; en casa, las misiones. Lo hecho baja al final.
+  const cole = p.errands.map(m => [m, true]), mis = ms.map(m => [m, false]), todas = nm < 17 * 60 + 30 ? [...cole, ...mis] : [...mis, ...cole];
+  const filas = [...todas.filter(([m]) => !isDone(m, ds)), ...todas.filter(([m]) => isDone(m, ds))].map(([m, k]) => missionRow(m, isDone(m, ds), m === cur, k)).join('');
+  const over = p.overflow.length && ms.length ? `<p class="nocabe" title="${esc(p.overflow.map(m => m.n).join(', '))}">Hoy no cabe todo. Pasa a los próximos días: ${p.overflow.map(m => esc(m.n)).join(', ')}.</p>` : '';
+  const { k, fin } = faltan(d), rk = streak(d, new Set(libres())), fs = faseDe(d), pl = P().lugares || {};
+  const dia = [pend.some(m => m.end <= nm) && '<button class="enlace" data-act="tarde" title="Coloca lo que queda a partir de ahora">Voy tarde: recolocar</button>', cur && !st.off[d] && '<button class="enlace" data-act="cantoday">Hoy no puedo</button>'].filter(Boolean).join('');
+  return `<section class="hoja">${marca}
+      <header class="hoy-dia"><h1>${E.fmtLong(d)}</h1><p>${fin && !k ? 'Hoy es el primer examen' : `<b>${k} día${k === 1 ? '' : 's'}</b> ${fin ? 'para el primer examen' : 'hasta final de curso'}`}${rk >= 2 ? ` · racha de ${rk} días` : ''}</p>${fs ? `<p class="etapa"><a href="#plan">Etapa: ${esc(fs.n)}, hasta el ${E.fmtShort(fs.hasta)}</a></p>` : ''}${ex}</header>
+      ${avisos ? `<ul class="avisos">${avisos}</ul>` : ''}${panel('hoy')}${off}
+      <section class="misiones" aria-labelledby="t-mis"><div class="cab"><h2 id="t-mis">Misiones de hoy</h2><p>${ms.length ? `${ms.length - pend.length} de ${ms.length} · ${left ? `quedan ${E.fmtDur(left)}` : 'todo hecho'}` : ''}</p></div>
+        <ul class="lista${ms.length + cole.length > 6 ? ' densa' : ''}" id="lista">${filas || '<li class="vacio">Hoy no hay misiones.</li>'}</ul>${over}</section>
+      <section class="tarde" aria-labelledby="t-tar"><div class="cab"><h2 id="t-tar">${p.type === 'cole' ? 'Tu tarde' : 'Tu día'}</h2><p>${dia}</p></div>${tira(p, ms, ds, nm)}</section>${copia}
+      <form class="anadir" data-form="rapido"><label for="nuevo">Añadir lo que sea</label><div class="caja"><input id="nuevo" name="t" autocomplete="off" placeholder="Examen de mates el jueves"><button>Añadir</button></div></form></section>
+    <section class="cartel" aria-label="Qué toca ahora"><svg class="escena" id="escena" role="img" aria-label="El puente del curso${pl.desde ? `, de ${esc(pl.desde)} a ${esc(pl.hasta || 'San Francisco')}` : ''}: un cable por día hasta el último examen. Los de color son días con misiones hechas."></svg>
+      ${nav()}<article class="ahora-toca" aria-live="polite">${hero}</article>
+      <section class="fechas" aria-labelledby="t-fec"><h2 id="t-fec">Próximas fechas</h2><ul>${prox || '<li>Nada a la vista. Escribe tus exámenes y entregas en «Añadir lo que sea».</li>'}</ul></section></section>`;
+}
+// Dibuja el cartel (o la cabecera de las demás pantallas) al tamaño exacto de la ventana.
+function datosPuente() {
+  const p = P(), td = today(), lib = new Set(libres()), a = p.inicio || st.started || td, b = p.fin || E.addDays(a, 150), n = Math.max(2, E.diffDays(a, b) + 1), i = f => Math.min(n - 1, Math.max(0, E.diffDays(a, f))), l = p.lugares || {};
+  return { total: n, hoy: i(td), estado: k => dayStatus(E.addDays(a, k), td, lib), desde: l.desde || '', hasta: l.hasta || 'San Francisco',
+    hitos: (p.hitos || []).filter(h => h.cartel !== false && (h.hasta || h.fecha) >= a && h.fecha <= b).sort((x, y) => x.fecha.localeCompare(y.fecha)).map(h => ({ f: rango(h.fecha, h.hasta), t: h.n, a: i(h.fecha), b: h.hasta ? i(h.hasta) : null, pasado: (h.hasta || h.fecha) < td })) };
+}
+const asoma = l => l.classList.toggle('sigue', l.scrollHeight - l.clientHeight - l.scrollTop > 6); // hay más misiones debajo
+function escenas() {
+  const li = $('#lista'); if (li) { asoma(li); li.onscroll = () => asoma(li); }
+  const h = $('#escena'), c = $('#cabecera'), f = $('#escena-foco');
+  if (h) {
+    const box = h.getBoundingClientRect(), t = $('.ahora-toca .mision'), fe = $('.fechas');
+    if (t && box.width) { let s = Math.min(box.width * 0.075, box.height * 0.082); const max = box.height * 0.236; t.style.fontSize = `${s}px`; while (t.offsetHeight > max && s > 24) { s -= 2; t.style.fontSize = `${s}px`; } }
+    const sol = box.width * 0.75; let limite = 0; // el sol no puede quedar debajo del texto
+    document.querySelectorAll('.ahora-toca > p, .ahora-toca button').forEach(x => { const r = document.createRange(); r.selectNodeContents(x); const q = r.getBoundingClientRect(); if (q.width && q.right - box.left > sol) limite = Math.max(limite, q.bottom - box.top); });
+    Cartel.pintaHoy(h, { ...datosPuente(), banda: fe ? fe.offsetHeight : 40, limite });
   }
-  if (!drawn) tl += nowLine;
-  const errands = p.errands.length ? `<div class="cole"><h3>En el cole</h3><ul class="tl">${p.errands.map(m => missionRow(m, isDone(m, ds), false, 'cole')).join('')}</ul></div>` : '';
-  const over = p.overflow.length && ms.length ? `<p class="nocabe">Hoy no cabe todo. Pasa a los próximos días: ${p.overflow.map(m => esc(m.n)).join(', ')}.</p>` : '';
-  const head = p.type === 'cole' ? 'Tu tarde' : p.type === 'libre' ? 'Hoy' : 'Tu día';
-  return `${bridge()}<div class="hoy"><section class="izq"><p class="fecha-hoy">${E.fmtLong(d)}${p.type === 'vacaciones' ? ' · Vacaciones' : ''}</p>${hero}${offTxt}
-    ${avisos ? `<ul class="avisos">${avisos}</ul>` : ''}${panel('hoy')}
-    <h2 class="sub">Próximas fechas</h2><ul class="prox">${prox || '<li class="vacio">Nada a la vista. Apunta exámenes y entregas con «+ Apuntar».</li>'}</ul>${copia}</section>
-    <section class="der panel"><header class="tl-cab"><h2>${head}</h2><p class="resumen">${ms.length ? `${ms.length - pend.length} de ${ms.length} misiones · ${left ? `quedan ${E.fmtDur(left)}` : 'todo hecho'}` : 'Sin misiones'}</p></header>
-    ${errands}<ul class="tl">${tl}</ul>${over}</section></div>`;
+  if (c) { // el puente de la cabecera se aparta del título y del menú
+    const p = datosPuente(), x = c.getBoundingClientRect().left, fin = e => { if (!e) return 0; const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right - x; };
+    const de = $('.top .apuntar') || $('.top .nav-aj');
+    Cartel.pintaCab(c, p.hoy / (p.total - 1), Math.max(fin($('.cab-t .titulo')), fin($('.cab-t .miga')), fin([...document.querySelectorAll('.top .nav li')].pop())), de ? de.getBoundingClientRect().left - x : 0);
+  }
+  if (f && ui.focus) { Cartel.pintaFoco(f, ui.focus.total / 60); tickFocus(); }
 }
 
+// «¿Llego a todo?»: las horas que hay hasta la próxima meta y en qué se van.
+function llego(d) {
+  const ex = allExams(), mk = ex.find(x => x.tipo === 'mock' && x.fecha > d), fi = ex.find(x => x.tipo === 'final' && x.fecha > d), usf = allEntregas().some(e => e.s === 'usf' && e.pasos.some(p => !p.done));
+  const m = usf && d < C.USF.limite ? { f: C.USF.limite, n: 'el plazo de la solicitud' } : mk ? { f: mk.fecha, n: 'los mocks' } : fi ? { f: fi.fecha, n: 'los exámenes finales' } : null;
+  if (!m) return '';
+  const hoy = todayPlan(), ds = dayState(d), t = E.addDays(d, 1), c = ctx(t), ids = hoy.missions.filter(x => x.ref && x.ref.p).map(x => x.ref.p);
+  c.entregas = c.entregas.map(e => ({ ...e, pasos: e.pasos.map(p => (ids.includes(p.id) ? { ...p, done: true } : p)) }));
+  const b = E.balance(c, t, m.f), N = [['det', 'Duolingo'], ['usf', 'Solicitud'], ['cas', 'CAS'], ['cole', 'Entregas del cole'], ['estudio', 'Estudio y repaso']];
+  for (const x of hoy.missions) if (!isDone(x, ds)) { b.min[['det', 'usf', 'cas'].includes(x.s) ? x.s : ['step', 'task'].includes(x.kind) ? 'cole' : 'estudio'] += x.min; b.total += x.min; }
+  const h = v => (v < 60 ? `${v} min` : `${Math.round(v / 60)} h`), filas = N.filter(([k]) => b.min[k]);
+  return `<section class="panel llego"><h2>¿Llego a todo?</h2><p class="llego-si${b.fuera.length ? ' no' : ''}">${b.fuera.length ? `No del todo: ${b.fuera.length === 1 ? 'un paso no cabe' : `${b.fuera.length} pasos no caben`} antes del ${E.fmtShort(m.f)}.` : 'Sí, si cumples las misiones de cada día.'}</p>
+    <p>Hasta ${m.n} (${E.fmtShort(m.f)}) tienes <b>${h(b.total)}</b> de trabajo repartidas así:</p>
+    <ul class="llego-g">${filas.map(([k, n]) => `<li${k === 'det' ? ' class="pri-d"' : ''}><span>${n}</span><span class="llego-b"><i style="width:${((b.min[k] / Math.max(...filas.map(([z]) => b.min[z]))) * 100).toFixed(1)}%"></i></span><b>${h(b.min[k])}</b></li>`).join('')}</ul>
+    ${b.fuera.length ? `<ul class="avisos">${b.fuera.slice(0, 4).map(x => `<li><b>${esc(x.e)}</b>: ${esc(x.p)} (${E.fmtDur(x.min)})</li>`).join('')}</ul><p class="tenue">Cambia su fecha en Entregas, quita un día libre o añade un rato en Mi semana.</p>` : ''}</section>`;
+}
+function fases(d) {
+  const fs = P().fases || []; if (!fs.length) return '';
+  return `<section class="panel fases"><h2>Las etapas hasta mayo</h2><ol>${fs.map(f => { const on = d >= f.desde && d <= f.hasta; return `<li class="${f.hasta < d ? 'ya' : on ? 'on' : ''}"${on ? ' aria-current="step"' : ''}><span>${rango(f.desde, f.hasta)}</span><div><b>${esc(f.n)}</b><p>${esc(f.q || '')}</p></div></li>`; }).join('')}</ol></section>`;
+}
 function vPlan() {
   const d = today(), first = todayPlan(), ds = dayState(d), lib = new Set(libres());
   const assume = first.missions.filter(m => m.ref && m.ref.p).map(m => m.ref.p);
@@ -236,14 +304,15 @@ function vPlan() {
       <ul>${p.missions.map(m => `<li style="--c:${col(m.s)}"${i === 0 && isDone(m, ds) ? ' class="hecha"' : ''}><span class="dot"></span><span class="n">${esc(m.n)}</span><span class="min">${m.min}′</span></li>`).join('') || `<li class="vacio">${p.type === 'libre' || p.type === 'off' ? 'Descanso' : 'Sin misiones'}</li>`}</ul>
       <footer><span>${tot ? E.fmtDur(tot) : ''}</span>${i > 0 && !fixed ? `<button class="mini" data-act="libre" data-d="${p.date}">${mine ? 'Quitar día libre' : 'Día libre'}</button>` : ''}</footer></article>`;
   }).join('');
-  return `<h1 class="titulo">Plan</h1><p class="tenue intro">Las dos próximas semanas. Se recalcula solo cuando cambias algo; lo de hoy ya no se mueve.</p><div class="dias">${cards}</div>${calendar(d)}`;
+  return `<h1 class="titulo">Plan</h1><div class="dos">${llego(d)}${fases(d)}</div><h2 class="sub">Las dos próximas semanas</h2><p class="tenue intro">Se recalcula solo cuando cambias algo. Lo de hoy ya no se mueve.</p><div class="dias">${cards}</div>${calendar(d)}`;
 }
 function calendar(d) {
   const p = P(), end = p.fin || E.addDays(d, 150), lib = new Set(libres()), marks = {};
-  const add = (f, k, n, s) => { if (f) (marks[f] = marks[f] || []).push({ k, n, s }); };
-  allExams().forEach(x => add(x.fecha, 'ex', x.n, x.s));
+  const add = (f, k, n, s, fin) => { for (let x = f, i = 0; x && i < 40; x = fin && x < fin ? E.addDays(x, 1) : null, i++) (marks[x] = marks[x] || []).push({ k, n, s }); };
+  allExams().forEach(x => add(x.fecha, 'ex', x.n, x.s, x.hasta));
+  (p.programas || []).forEach(pr => (pr.examenes || []).forEach(f => add(f, 'ex', `${pr.n}: examen`, pr.s)));
   allEntregas().forEach(e => add(e.fecha, 'en', e.n, e.s));
-  (p.hitos || []).forEach(h => add(h.fecha, 'hi', h.n, 'usf'));
+  (p.hitos || []).filter(h => !h.hasta).forEach(h => add(h.fecha, 'hi', h.n, 'usf'));
   const vac = f => (p.vacaciones || []).some(v => f >= v.desde && f <= v.hasta);
   let html = '', y = +d.slice(0, 4), mo = +d.slice(5, 7) - 1;
   const ey = +end.slice(0, 4), em = +end.slice(5, 7) - 1;
@@ -255,10 +324,10 @@ function calendar(d) {
       const cls = [f === d && 'hoy', f < d && 'pasado', vac(f) && 'vac', lib.has(f) && 'libre', ui.sel === f && 'sel'].filter(Boolean).join(' ');
       cells += `<button class="${cls}" data-act="sel" data-d="${f}" aria-label="${E.fmtLong(f)}${mk.length ? ': ' + esc(mk.map(x => x.n).join(', ')) : ''}">${k}${mk.length ? `<i>${mk.slice(0, 3).map(x => `<b class="${x.k}" style="--c:${col(x.s)}"></b>`).join('')}</i>` : ''}</button>`;
     }
-    html += `<section class="mes"><h3>${cap(E.MESES[mo])} ${y}</h3><div class="sem">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div><div class="cel">${cells}</div></section>`;
+    html += `<section class="mes"><h3>${cap(E.MESES[mo])} ${y}</h3><div class="sem-d">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div><div class="cel">${cells}</div></section>`;
     if (++mo > 11) { mo = 0; y++; }
   }
-  return `<h2 class="sub">Hasta final de curso</h2><div class="cal"><div class="meses">${html}</div><aside class="panel det" aria-live="polite">${selDetail(d, marks)}</aside></div>
+  return `<h2 class="sub">Hasta final de curso</h2><div class="cal"><div class="meses">${html}</div><aside class="panel cal-d" aria-live="polite">${selDetail(d, marks)}</aside></div>
     <p class="leyenda"><span><b class="ex"></b>Examen</span><span><b class="en"></b>Entrega</span><span><b class="hi"></b>Fecha clave</span><span><i class="vac"></i>Vacaciones</span></p>`;
 }
 function selDetail(d, marks) {
@@ -316,10 +385,10 @@ function entregaCard(e, c, d) {
     <div class="barra" role="progressbar" aria-label="Pasos hechos" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${done}"><span style="width:${tot ? (done / tot) * 100 : 0}%"></span></div>
     <ol class="pasos-e">${e.pasos.map(p => `<li><button class="tick${p.done ? ' on' : ''}" data-act="step" data-id="${esc(p.id)}" aria-pressed="${p.done}"><span class="box"></span><span>${esc(p.n)}<small>${p.done && p.fecha ? ` · ${E.fmtShort(p.fecha, d)}` : ''} · ${p.min || 45} min</small></span></button>${p.done ? '' : `<input class="pin" type="date" data-chg="stepdate" data-id="${esc(p.id)}" value="${esc(p.fecha || '')}" min="${d}"${e.fecha && e.fecha >= d ? ` max="${e.fecha}"` : ''} aria-label="Día para hacer: ${esc(p.n)}" title="Elige el día de este paso. Vacío: Rumbo lo reparte solo.">`}</li>`).join('')}</ol>
     <footer><label class="cambiar-f">${e.fecha ? 'Cambiar fecha' : 'Poner fecha'} <input type="date" value="${e.fecha || ''}" data-chg="setdate" data-id="${esc(e.id)}"></label>
-    ${C.GUIDES[e.g] ? `<button class="mini" data-act="eguide" data-id="${esc(e.id)}">Ver guía</button>` : ''}${e.mio ? `<button class="mini" data-act="dismiss" data-id="${esc(e.id)}">Quitar</button>` : ''}</footer></article>`;
+    ${C.GUIDES[e.g] ? `<button class="mini" data-act="eguide" data-id="${esc(e.id)}">Ver guía</button>` : ''}${done < tot ? `<button class="mini" data-act="entregado" data-id="${esc(e.id)}">Ya está entregada</button>` : ''}${e.mio ? `<button class="mini" data-act="dismiss" data-id="${esc(e.id)}">Quitar</button>` : ''}</footer></article>`;
 }
 function vEntregas() {
-  const d = today(), c = ctx(d), es = allEntregas().filter(e => e.s !== 'usf');
+  const d = today(), c = ctx(d), es = allEntregas().filter(e => e.s !== 'usf' && e.s !== 'det');
   const ord = e => (E.riskOf(c, e, d).lvl === 'hecha' ? '3' : e.fecha ? '1' + e.fecha : '2');
   es.sort((a, b) => ord(a).localeCompare(ord(b)));
   const xs = allExams().filter(x => x.fecha >= d), ts = allTasks().filter(t => !t.done);
@@ -335,7 +404,8 @@ function vUsf() {
     <div class="entregas">${es.map(e => entregaCard(e, c, d)).join('') || '<p class="tenue">Carga tu plan para ver los pasos de la solicitud.</p>'}</div>
     <div class="dos"><section class="panel"><h2>Lo que dice USF</h2><dl class="reglas">${C.USF.facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
       <p class="fuente">Comprobado el ${C.USF.checked} en las ${C.USF.source} Por confirmar: ${C.USF.provisional.join(' y ')}.</p></section>
-    <section class="panel"><h2>Duolingo English Test</h2><table class="tabla"><tbody>${C.USF.det.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join('')}</tbody></table><p>USF pide <b>100</b> como mínimo y prefiere <b>125</b>.</p></section></div>`;
+    <section class="panel"><h2>Duolingo English Test</h2><p>USF pide <b>100</b> como mínimo y prefiere <b>125</b>. Con 100 a 120 se entra con el programa Academic English. English B del IB no sirve para saltarse el examen.</p>
+      ${(P().programas || []).filter(x => x.s === 'det').map(x => `<p>Tus intentos: <b>${(x.examenes || []).map(f => E.fmtShort(f)).join(', ')}</b>.</p>`).join('')}<div class="row izqda"><a class="btn sec" href="#duolingo">Ir al entrenador</a></div></section></div>`;
 }
 function vAjustes() {
   const R = st.settings.ritmo, T = st.settings.tema, cps = S.copies();
@@ -360,16 +430,24 @@ function vAjustes() {
     <section class="panel peligro"><h2>Empezar de cero</h2><p>Borra tu progreso de este ordenador. Antes, guarda una copia.</p><button class="sec" data-act="reset">Borrar todo</button></section></div>`;
 }
 function vWelcome() {
-  return `<main id="main" class="bienvenida" tabindex="-1"><div class="b-card"><h1>Rumbo</h1><p class="lead">Tu plan día a día hasta los exámenes de mayo: qué toca, cuánto tiempo y por qué.</p>
+  return `<main id="main" class="hoy-c bienvenida" tabindex="-1"><section class="hoja">${marca}<div class="b-card"><h1>Tu plan, día a día, hasta los exámenes de mayo</h1><p class="lead">Qué toca, cuánto tiempo y por qué.</p>
     <label class="soltar"><input type="file" accept=".json,application/json" data-chg="file" hidden><b>Arrastra aquí «Mi plan de Rumbo.json»</b><span>o haz clic para elegirlo. Está en la carpeta Rumbo de tu Escritorio.</span></label>
-    <p class="tenue">Tu plan y tu progreso se guardan solo en este ordenador.</p>${panel('bienvenida') || '<button class="ghost" data-act="noplan">Empezar sin plan</button>'}</div></main>`;
+    <p class="tenue">Tu plan y tu progreso se guardan solo en este ordenador.</p>${panel('bienvenida') || '<button class="ghost" data-act="noplan">Empezar sin plan</button>'}</div></section>
+    <section class="cartel" aria-hidden="true"><svg class="escena" id="escena"></svg></section></main>`;
 }
 function render() {
-  const app = $('#app');
-  if (!st.plan && !st.started && !PV[ui.view]) { app.innerHTML = vWelcome(); hook('afterRender', 'bienvenida'); return; }
+  const app = $('#app'), baja = ui.pinta === ui.view ? ['#lista', '.hoja'].map(s => ($(s) || {}).scrollTop || 0) : null, sin = !st.plan && !st.started;
+  if (sin && !PV[ui.view]) { app.innerHTML = vWelcome(); escenas(); hook('afterRender', 'bienvenida'); return; }
   const v = { hoy: vHoy, plan: vPlan, asignaturas: vAsig, entregas: vEntregas, usf: vUsf, ajustes: vAjustes, ...PV }[ui.view] || vHoy;
-  app.innerHTML = !st.plan && !st.started ? `<main id="main" tabindex="-1">${v()}</main>` : `${top()}<main id="main" tabindex="-1">${v()}</main>`;
-  hook('afterRender', ui.view);
+  if (sin) app.innerHTML = `<main id="main" class="pag" tabindex="-1">${v()}</main>`;
+  else if (ui.view === 'hoy') app.innerHTML = `<main id="main" class="hoy-c" tabindex="-1">${v()}</main>`;
+  else {
+    app.innerHTML = `<div class="top">${marca}${nav()}</div><header class="cab-c"><svg class="escena" id="cabecera" aria-hidden="true"></svg><div class="cab-t"></div></header><main id="main" class="pag" tabindex="-1">${v()}</main>`;
+    document.querySelectorAll('#main > .miga, #main .titulo').forEach(x => $('.cab-t').append(x)); // el título va en el cartel
+  }
+  if (baja) ['#lista', '.hoja'].forEach((s, i) => { const x = $(s); if (x) x.scrollTop = baja[i]; });
+  if (ui.view === 'hoy') { const n = $('#nuevo'); if (n) Voz.microfono(n, toast); if (ui.pinta !== 'hoy') setTimeout(() => Cartel.vibra(22), 350); }
+  ui.pinta = ui.view; escenas(); hook('afterRender', ui.view);
 }
 
 // ---------- Modo concentración ----------
@@ -413,24 +491,30 @@ function clock(f) {
 }
 function tickFocus() {
   const f = ui.focus; if (!f) return;
-  const t = $('#ft'), l = $('#fl'), bar = $('#fp'), rem = f.total - elapsed(f) / 1000;
+  const t = $('#ft'), l = $('#fl'), rem = f.total - elapsed(f) / 1000;
   if (t) t.textContent = clock(f);
-  if (l) l.textContent = f.paused ? 'en pausa' : rem < 0 ? 'de más' : 'restantes';
-  if (bar) bar.style.width = `${Math.min(100, (elapsed(f) / 10 / f.total))}%`;
+  if (l) l.textContent = f.paused ? 'en pausa' : rem < 0 ? `de más sobre ${E.fmtDur(Math.round(f.total / 60))}` : `restantes de ${E.fmtDur(Math.round(f.total / 60))}`;
+  Cartel.mueveSol(elapsed(f) / 1000 / f.total);
   document.title = `${clock(f)} · Rumbo`;
 }
+const avance = f => (f.tool === 'gen' ? [f.n, f.k] : f.queue ? [f.queue.length, f.i] : f.x && f.x.est ? [f.x.est.length, f.x.i] : null);
+const ANCHAS = ['texto', 'guide', 'det']; // pantallas que necesitan sitio: el cartel se estrecha
 function renderFocus() {
   const root = $('#focus-root'), f = ui.focus;
   if (!f) { root.innerHTML = ''; document.body.classList.remove('enfoque'); document.title = 'Rumbo'; return; }
   document.body.classList.add('enfoque');
-  root.innerHTML = `<div class="focus" role="dialog" aria-modal="true" aria-labelledby="f-title" style="--c:${col(f.s)}">
-    <header class="f-top"><div><p class="f-sj">${esc(sname(f.s))}</p><h2 id="f-title">${esc(f.m.n)}</h2></div>
-    <div class="f-timer"><span class="f-t" id="ft">${clock(f)}</span><span class="f-l" id="fl">${f.paused ? 'en pausa' : 'restantes'}</span></div>
-    <div class="f-btns"><button class="sec" data-act="pause">${f.paused ? 'Seguir' : 'Pausar'}</button><button class="pri" data-act="finish">Terminar misión</button><button class="ghost" data-act="exit">Salir</button></div></header>
-    <div class="f-prog" aria-hidden="true"><span id="fp"></span></div><div class="f-body" id="fbody">${focusBody(f)}</div></div>`;
-  tickFocus();
+  root.innerHTML = `<div class="focus t-${esc(f.tool)}${ANCHAS.includes(f.tool) ? ' ancho' : ''}" role="dialog" aria-modal="true" aria-labelledby="f-title" style="--c:${col(f.s)}">
+    <section class="folio"><header class="f-top"><h2 id="f-title"><span>${esc(sname(f.s))}</span>${esc(f.m.n)}</h2><div id="f-av" aria-hidden="true"></div></header><div class="f-body" id="fbody"></div></section>
+    <aside class="cartel f-cartel" aria-label="Tiempo de la misión"><svg class="escena" id="escena-foco" aria-hidden="true"></svg>
+      <div class="reloj"><p class="f-t" id="ft" role="timer">${clock(f)}</p><p class="f-l" id="fl"></p><button class="pausa" id="f-pausa" data-act="pause">${f.paused ? 'Seguir' : 'Pausar'}</button></div>
+      <div class="f-btns"><button class="terminar" data-act="finish">Terminar misión</button><button class="salir" data-act="exit">Salir</button></div></aside></div>`;
+  renderFocusBody(); escenas();
 }
-function renderFocusBody() { const b = $('#fbody'); if (b && ui.focus) b.innerHTML = focusBody(ui.focus); }
+function renderFocusBody() {
+  const b = $('#fbody'), f = ui.focus; if (!b || !f) return;
+  b.innerHTML = focusBody(f);
+  const a = avance(f), z = $('#f-av'); if (z) z.innerHTML = a && a[0] > 1 ? Cartel.mini(a[0], a[1]) : '';
+}
 function fmtAns(pt, en) {
   const v = C.num(pt.answer, en ? 'en' : 'es', C.ansDec(pt));
   return pt.unit === '%' ? `${v}${en ? '%' : ' %'}` : pt.unit === '€' || pt.unit === '$' ? (en ? `${pt.unit}${v}` : `${v} ${pt.unit}`) : pt.unit ? `${v} ${pt.unit}` : v;
@@ -454,8 +538,8 @@ function finHTML(title, sub, extra) {
 }
 function cardHTML(c, f, label) {
   const en = C.LANG[c.s] === 'en', lg = en ? 'en' : 'es';
-  return `<div class="tarjeta panel"><p class="eti">${label}</p><p class="q" lang="${lg}">${esc(c.q)}</p>${en && c.es ? `<p class="ayuda">${esc(c.es)}</p>` : ''}
-    ${f.flip ? `<p class="a" lang="${lg}">${esc(c.a)}</p><div class="row"><button class="sec" data-act="didnt">No la sabía</button><button class="pri" data-act="knew">La sabía</button></div>`
+  return `<div class="tarjeta panel"><p class="eti">${label}</p><p class="q" lang="${lg}">${esc(c.q)}</p>
+    ${f.flip ? `<p class="a" lang="${lg}">${esc(c.a)}</p>${en && c.es ? `<p class="ayuda">${esc(c.es)}</p>` : ''}<div class="row"><button class="sec" data-act="didnt">No la sabía</button><button class="pri" data-act="knew">La sabía</button></div>`
       : '<p class="tenue">Respóndela en voz alta o en un papel antes de mirar.</p><div class="row"><button class="pri" data-act="flip">Ver respuesta</button></div>'}</div>`;
 }
 function focusBody(f) {
@@ -546,6 +630,8 @@ function applyTheme() {
   const t = qs.get('tema') || st.settings.tema; // ?tema=claro solo para pruebas
   if (t === 'auto') delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = t;
   try { localStorage.setItem('rumbo.tema', t); } catch { /* nada */ }
+  const osc = t === 'oscuro' || (t !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches);
+  $('meta[name=theme-color]').content = osc ? '#0B1927' : '#EAF0EE';
 }
 function loadPlan(data) { st.plan = data; if (!st.started) st.started = today(); todayPlan(true); S.saveNow(st); render(); toast('Plan cargado.'); }
 function handleJson(data) {
@@ -558,7 +644,7 @@ function handleJson(data) {
   toast('Ese archivo no es de Rumbo.');
 }
 function readFile(file) { if (file) file.text().then(t => handleJson(JSON.parse(t))).catch(() => toast('No he podido leer ese archivo.')); }
-function quickAdd() {
+function quickAdd(txt = '') {
   const d = today(), opts = Object.entries(C.SUBJ).filter(([k]) => k !== 'repaso').map(([k, v]) => `<option value="${k}">${k === 'otro' ? 'Ninguna (otra cosa)' : v.n}</option>`).join('');
   const dl = dialog(`<h2>Apuntar</h2><label class="lbl" for="qa-t">Escríbelo como lo dirías</label><div class="qa-linea"><input id="qa-t" class="qa-t" autocomplete="off" placeholder="examen de mates el jueves"></div>
     <p class="tenue">Por ejemplo: «entregar TOK el 21 a las 9:20» o «hablar con la orientadora mañana».</p>
@@ -588,6 +674,7 @@ function quickAdd() {
   $('#qa-t', dl).addEventListener('input', upd);
   Voz.microfono($('#qa-t', dl), msg => { $('#qa-p', dl).textContent = msg; });
   dl.querySelectorAll('select, input[type=date], input[type=time]').forEach(el => el.addEventListener('change', preview));
+  if (txt) { $('#qa-t', dl).value = txt; upd(); $('[data-v=ok]', dl).focus(); }
   $('#qa-t', dl).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-v=ok]', dl).click(); } });
 }
 function exportar() {
@@ -615,7 +702,7 @@ const ACTS = {
     const m = findMission(b.dataset.id); if (!m) return;
     if (isDone(m, dayState(today()))) uncomplete(m);
     else { complete(m, m.min); toast(`Hecha: ${m.n}`, () => { uncomplete(m); render(); }); }
-    render();
+    render(); if (isDone(m, dayState(today()))) Cartel.vibra(34);
   },
   change: b => {
     const m = todayPlan().missions.find(x => x.id === b.dataset.id); if (!m) return;
@@ -669,6 +756,12 @@ const ACTS = {
   addlibre: () => { const v = $('#nuevo-libre').value; if (v && !libres().includes(v)) { st.libres.push(v); if (v === today()) todayPlan(true); save(); render(); } },
   sel: b => { ui.sel = b.dataset.d; render(); },
   step: b => { toggleStep(b.dataset.id); render(); },
+  entregado: b => { // se hizo fuera de Rumbo: marca todos los pasos sin contar minutos
+    const e = allEntregas().find(x => x.id === b.dataset.id); if (!e) return;
+    const ids = e.pasos.filter(p => !p.done).map(p => p.id), otra = () => { save(); todayPlan(true); render(); };
+    ids.forEach(i => { st.steps[i] = today(); }); otra();
+    toast(`Entregada: ${e.n}`, () => { ids.forEach(i => delete st.steps[i]); otra(); });
+  },
   task: b => {
     const id = b.dataset.id, m = findMission(`task:${id}`);
     if (m) complete(m, m.min); else { st.checks[id] = today(); save(); }
@@ -691,14 +784,14 @@ const ACTS = {
     if (v === 'ok') { st = S.blank(); S.saveNow(st); applyTheme(); location.hash = '#hoy'; render(); }
   }),
   // modo concentración
-  pause: () => { const f = ui.focus; if (f.paused) { f.start = Date.now(); f.paused = false; } else { f.acc += Date.now() - f.start; f.paused = true; } renderFocus(); },
+  pause: () => { const f = ui.focus; if (f.paused) { f.start = Date.now(); f.paused = false; } else { f.acc += Date.now() - f.start; f.paused = true; } const b = $('#f-pausa'); if (b) b.textContent = f.paused ? 'Seguir' : 'Pausar'; tickFocus(); }, // sin repintar: no se pierde lo que estés escribiendo
   finish: () => {
     const f = ui.focus; if (!f) return;
     if (!f.paused) { f.acc += Date.now() - f.start; f.paused = true; }
     const min = Math.max(1, Math.round(f.acc / 60000));
     const end = () => {
-      if (f.m.kind === 'free') { st.log.push({ d: today(), s: f.s, min, id: f.m.id }); if (!st.started) st.started = today(); save(); } else complete(f.m, min);
-      closeFocus(); render(); toast(`Misión hecha · ${E.fmtDur(min)}`);
+      if (f.m.kind === 'free') { st.log.push({ d: today(), s: f.s, min, id: f.m.id, ...(f.m.sesion ? { x: f.m.sesion } : {}) }); if (!st.started) st.started = today(); save(); } else complete(f.m, min);
+      closeFocus(); render(); Cartel.vibra(34); toast(`Misión hecha · ${E.fmtDur(min)}`);
     };
     if (f.t && C.topicById(f.t)) feel(f.t, end); else end();
   },
@@ -736,6 +829,7 @@ const CHG = {
   stepdate: el => { const id = el.dataset.id; if (el.value) st.stepDates[id] = el.value; else delete st.stepDates[id]; todayPlan(true); save(); render(); toast(el.value ? `Paso colocado: ${fmtMid(el.value)}.` : 'Ese paso vuelve a repartirse solo.'); },
 };
 const FORMS = {
+  rapido: f => { const t = f.t.value.trim(); if (t) { f.t.value = ''; quickAdd(t); } else f.t.focus(); },
   err: f => {
     const txt = f.txt.value.trim(); if (!txt) return;
     st.errors.push({ id: uid('r'), kind: 'txt', txt, s: f.dataset.s, d: today(), due: E.addDays(today(), 2), n: 0 });
@@ -774,13 +868,13 @@ function prune() { // los días de hace más de un mes guardan solo lo hecho
 const api = {
   get st() { return st; }, ui, qs, E, C, S, $, esc, md, cap, col, sname, uid, today, now, nowMin, fmtMid, fmtAns, RISK, LV, BOX,
   save, saveNow: () => S.saveNow(st), render, toast, dialog, go: h => { location.hash = h; },
-  P, ctx, allEntregas, allExams, allTasks, libres, recentMin, dueItems, dayState, isDone, todayPlan, replan: () => todayPlan(true),
+  P, ctx, allEntregas, allExams, allTasks, libres, recentMin, dueItems, dayState, isDone, todayPlan, entregaCard, replan: () => todayPlan(true),
   complete, uncomplete, badge, bridge, dayStatus, streak: () => streak(today(), new Set(libres())), exportar,
   focus: () => ui.focus, openFocus, closeFocus, renderFocus, renderFocusBody, focusFirst, elapsed, grade, feel,
   addError: e => { st.errors.push({ id: uid('r'), d: today(), due: E.addDays(today(), 2), n: 0, ...e }); save(); },
 };
 const PV = {}, PANELS = [], TOOLS = {}, HOOKS = [];
-for (const M of [Semana, Progreso, Herr, Ics]) {
+for (const M of [Semana, Progreso, Herr, Duo, Ics]) {
   let r = {};
   try { r = (M.setup && M.setup(api)) || {}; } catch (err) { console.error('Rumbo: un módulo no ha arrancado', err); }
   Object.assign(PV, r.views || {}); Object.assign(ACTS, r.acts || {}); Object.assign(CHG, r.chg || {}); Object.assign(FORMS, r.forms || {}); Object.assign(TOOLS, r.tools || {});
@@ -810,10 +904,14 @@ function init() {
   setInterval(() => {
     const d = today();
     if (d !== ui.day) { ui.day = d; prune(); S.dailyCopy(st, d); }
-    const busy = ui.focus || document.querySelector('dialog[open]') || (document.activeElement && document.activeElement.matches('input, textarea, select'));
+    const busy = ui.focus || document.querySelector('dialog[open], .mic.on') || (document.activeElement && document.activeElement.matches('input, textarea, select'));
     if (!busy && ui.view === 'hoy') { render(); badge(); }
   }, 30000);
   setInterval(tickFocus, 1000);
+  let re = 0; window.addEventListener('resize', () => { cancelAnimationFrame(re); re = requestAnimationFrame(escenas); });
+  window.addEventListener('scroll', () => document.body.classList.toggle('bajado', scrollY > 30), { passive: true });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(escenas);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch { /* nada */ }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     let had = !!navigator.serviceWorker.controller;

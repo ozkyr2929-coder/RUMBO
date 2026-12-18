@@ -1,4 +1,4 @@
-// Rumbo · llevar exámenes, entregas y fechas de San Francisco al calendario del Mac o del móvil (.ics).
+// Rumbo · llevar exámenes, entregas y fechas clave al calendario del Mac o del móvil (.ics).
 // El archivo se crea en este ordenador y se guarda en Descargas: no se envía a ningún sitio.
 const pad = n => String(n).padStart(2, '0');
 const txt = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
@@ -18,7 +18,7 @@ export function fold(line) {
   return out.join('\r\n ');
 }
 
-// items: [{ id, fecha: 'AAAA-MM-DD', hora: 'HH:MM' | null, min, n, desc, aviso: días antes }]
+// items: [{ id, fecha: 'AAAA-MM-DD', hasta?, hora: 'HH:MM' | null, min, n, desc, aviso: días antes }]
 export function buildIcs(items, stamp) {
   const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Rumbo//Planificador IB//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Rumbo'];
   for (const it of items) {
@@ -28,7 +28,7 @@ export function buildIcs(items, stamp) {
     if (hm) {
       const a = +hm[1] * 60 + +hm[2], b = Math.min(a + (it.min || 60), 23 * 60 + 59);
       L.push(`DTSTART:${dia(it.fecha)}T${pad(Math.floor(a / 60))}${pad(a % 60)}00`, `DTEND:${dia(it.fecha)}T${pad(Math.floor(b / 60))}${pad(b % 60)}00`);
-    } else L.push(`DTSTART;VALUE=DATE:${dia(it.fecha)}`, `DTEND;VALUE=DATE:${dia(nextDay(it.fecha))}`);
+    } else L.push(`DTSTART;VALUE=DATE:${dia(it.fecha)}`, `DTEND;VALUE=DATE:${dia(nextDay(it.hasta && it.hasta > it.fecha ? it.hasta : it.fecha))}`);
     L.push(`SUMMARY:${txt(it.n)}`);
     if (it.desc) L.push(`DESCRIPTION:${txt(it.desc)}`);
     if (it.aviso) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${txt(it.n)}`, `TRIGGER:-P${it.aviso}D`, 'END:VALARM');
@@ -42,13 +42,13 @@ export const stampOf = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/
 // Qué va al calendario: exámenes, entregas y pasos con día elegido (de hoy en adelante) e hitos de San Francisco.
 export function itemsFor({ examenes = [], entregas = [], hitos = [], sname = s => s, desde }) {
   const out = [];
-  for (const x of examenes) if (x.fecha >= desde) out.push({ id: `ex-${x.id}`, fecha: x.fecha, hora: x.hora, min: x.min || 90, n: `Examen: ${x.n}`, desc: sname(x.s), aviso: 1 });
+  for (const x of examenes) if ((x.hasta || x.fecha) >= desde) out.push({ id: `ex-${x.id}`, fecha: x.fecha, hasta: x.hasta, hora: x.hora, min: x.min || 90, n: `Examen: ${x.n}`, desc: sname(x.s), aviso: 1 });
   for (const e of entregas) {
     const pend = (e.pasos || []).filter(p => !p.done);
     if (e.fecha && e.fecha >= desde && (pend.length || !(e.pasos || []).length)) out.push({ id: `en-${e.id}`, fecha: e.fecha, hora: e.hora, min: 30, n: `Entrega: ${e.n}`, desc: [sname(e.s), pend.length ? `Pasos pendientes: ${pend.map(p => p.n).join('; ')}` : ''].filter(Boolean).join('. '), aviso: 2 });
     for (const p of pend) if (p.fecha && p.fecha >= desde) out.push({ id: `pa-${p.id}`, fecha: p.fecha, n: `${e.n}: ${p.n}`, desc: `${p.min || 45} min` });
   }
-  for (const h of hitos) if (h.fecha >= desde) out.push({ id: `hi-${h.fecha}-${h.n}`, fecha: h.fecha, n: `USF: ${h.n}`, aviso: 3 });
+  for (const h of hitos) if ((h.hasta || h.fecha) >= desde && !examenes.some(x => x.fecha === h.fecha)) out.push({ id: `hi-${h.fecha}-${h.n}`, fecha: h.fecha, hasta: h.hasta, n: h.n, aviso: 3 }); // sin repetir los exámenes
   return out.sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 

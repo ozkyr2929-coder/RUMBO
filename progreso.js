@@ -53,7 +53,7 @@ function grafSemana(lun) {
   const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(lun, i)), td = A.today();
   const per = days.map(x => { const r = {}; for (const l of A.st.log) if (l.d === x) r[l.s] = (r[l.s] || 0) + l.min; return r; });
   const tot = per.map(r => sum(Object.values(r))), cap = days.map(x => capacityOf(A.ctx(x), x));
-  const max = Math.max(60, ...tot, ...cap), H = 150, top = 22, sc = H / max, order = [...subs().map(s => s.id), 'repaso', 'tok', 'ee', 'cas', 'usf', 'otro'];
+  const max = Math.max(60, ...tot, ...cap), H = 150, top = 22, sc = H / max, order = [...subs().map(s => s.id), 'repaso', 'tok', 'ee', 'cas', 'usf', 'det', 'otro'];
   const bars = days.map((x, i) => {
     const cx = 34 + i * 88; let y = top + H, seg = '';
     for (const s of Object.keys(per[i]).sort((a, b) => order.indexOf(a) - order.indexOf(b))) {

@@ -2,30 +2,30 @@
 .lbl { display: block; font-weight: 600; margin: 16px 0 6px; }
 .her-dict textarea { width: 100%; font-size: 19px; line-height: 1.5; }
 .her-dict .row.izqda { margin-top: 10px; }
-.her-flash { font-size: 21px; line-height: 1.5; padding: 14px 16px; margin: 12px 0 0; background: var(--niebla); border-radius: 12px; }
-.her-pct { font-size: 44px; font-weight: 700; margin: 0; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.her-pct.ok { color: var(--acierto); }
-.her-pct.no { color: var(--internacional); }
+.her-flash { font-size: 21px; line-height: 1.5; padding: 14px 16px; margin: 12px 0 0; background: var(--hoja); border-radius: 12px; }
+.her-pct { font: 400 52px/1 var(--r); margin: 0; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.her-pct.ok { color: var(--bien); }
+.her-pct.no { color: var(--acento); }
 .her-ops { font-size: 20px; line-height: 2; margin: 12px 0 4px; }
 .w { padding: 1px 5px; border-radius: 6px; white-space: nowrap; }
-.w.ok { color: var(--acierto); }
-.w.falta { color: var(--internacional); text-decoration: underline wavy; text-underline-offset: 4px; background: color-mix(in srgb, var(--internacional) 10%, transparent); }
-.w.mal { color: var(--internacional); background: color-mix(in srgb, var(--internacional) 10%, transparent); }
-.w.mal s { color: var(--estrecho); }
-.w.extra { color: var(--estrecho); text-decoration: line-through; }
+.w.ok { color: var(--bien); }
+.w.falta { color: var(--acento); text-decoration: underline wavy; text-underline-offset: 4px; background: color-mix(in srgb, var(--acento) 10%, transparent); }
+.w.mal { color: var(--acento); background: color-mix(in srgb, var(--acento) 10%, transparent); }
+.w.mal s { color: var(--suave); }
+.w.extra { color: var(--suave); text-decoration: line-through; }
 .her-ley { font-size: 14px; display: flex; gap: 6px; flex-wrap: wrap; }
 .her-orig { font-size: 19px; margin: 14px 0 2px; }
 .her-res { list-style: none; padding: 0; margin: 14px 0; text-align: left; }
-.her-res li { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--marin); }
+.her-res li { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
 .her-res b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Comentario de texto */
 .her-texto .f-main { max-width: 760px; }
-.her-preg { margin: 6px 0 14px; padding: 10px 14px; background: var(--niebla); border-radius: 10px; }
+.her-preg { margin: 6px 0 14px; padding: 10px 14px; background: var(--hoja); border-radius: 10px; }
 .her-doc { font-family: Georgia, 'Times New Roman', serif; font-size: 18.5px; line-height: 1.65; }
 .her-doc h3 { font-family: inherit; font-size: 22px; margin: 0 0 12px; }
 .her-doc p { position: relative; margin: 0 0 12px; padding-left: 34px; }
-.her-n { position: absolute; left: 0; top: 3px; font: 600 13px/1.4 system-ui, sans-serif; color: var(--estrecho); min-width: 24px; text-align: right; }
+.her-n { position: absolute; left: 0; top: 3px; font: 600 13px/1.4 system-ui, sans-serif; color: var(--suave); min-width: 24px; text-align: right; }
 .her-claves { padding-left: 20px; }
 .her-claves li { margin-bottom: 8px; line-height: 1.5; }
 .her-texto .f-sol textarea { width: 100%; }
@@ -34,34 +34,29 @@
 .her-sim { display: grid; gap: 16px; max-width: 860px; margin: 0 auto; }
 .her-q .enunciado { margin: 6px 0 10px; }
 .her-p { margin-top: 12px; }
-.her-p.bien .campo input { border-color: var(--acierto); }
-.her-p.mal .campo input { border-color: var(--internacional); }
+.her-p.bien .campo input { border-color: var(--bien); }
+.her-p.mal .campo input { border-color: var(--acento); }
 fieldset.parte { border: 0; padding: 0; margin: 12px 0 0; }
 fieldset.parte legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
 .radio { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; cursor: pointer; }
 .radio input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--boton); }
 .her-sol { margin-top: 12px; }
-.her-sol summary { cursor: pointer; font-weight: 600; color: var(--internacional); }
-.her-nota .num { font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.her-sol summary { cursor: pointer; font-weight: 600; color: var(--acento); }
+.her-nota .num { font-size: 52px; }
 .her-est { font-size: 20px; font-weight: 600; margin-left: 8px; }
 .her-panel .row.izqda { gap: 10px; }
-
-/* Botón «⋯» de cada misión: pasar a otro día o quitar de hoy */
-.tl li.m { grid-template-columns: 50px 26px minmax(0, 1fr) auto 32px; }
-.tl .mas { width: 32px; height: 32px; padding: 0; justify-content: center; border-radius: 8px; font-size: 20px; line-height: 1; color: var(--estrecho); opacity: .6; }
-.tl .mas:hover, .tl .mas:focus-visible { opacity: 1; background: var(--niebla); color: var(--pacifico); }
 
 /* Día elegido para un paso de una entrega */
 .pasos-e li { display: flex; align-items: center; gap: 10px; }
 .pasos-e li .tick { flex: 1; min-width: 0; }
-.pasos-e .pin { flex: none; font-size: 13.5px; padding: 4px 8px; border-radius: 8px; border-color: var(--linea); color: var(--estrecho); background: transparent; }
+.pasos-e .pin { flex: none; font-size: 13.5px; padding: 4px 8px; border-radius: 8px; border-color: var(--linea); color: var(--suave); background: transparent; }
 .pasos-e .pin:hover { border-color: var(--borde); }
 
 /* Micrófono en «+ Apuntar» */
 .qa-linea { display: flex; gap: 8px; align-items: center; }
 .qa-linea .qa-t { flex: 1; min-width: 0; }
-.mic { flex: none; width: 46px; height: 46px; padding: 0; justify-content: center; border: 1.5px solid var(--borde); border-radius: 50%; color: var(--estrecho); }
-.mic:hover { border-color: var(--pacifico); color: var(--pacifico); }
-.mic.on { background: var(--internacional); border-color: var(--internacional); color: #fff; animation: mic-pulso 1.4s ease-in-out infinite; }
-@keyframes mic-pulso { 50% { box-shadow: 0 0 0 7px rgb(192 54 44 / .18); } }
+.mic { flex: none; width: 46px; height: 46px; padding: 0; justify-content: center; border: 1.5px solid var(--borde); border-radius: 50%; color: var(--suave); }
+.mic:hover { border-color: var(--texto); color: var(--texto); }
+.mic.on { background: var(--boton); border-color: var(--boton); color: var(--boton-texto); animation: mic-pulso 1.4s ease-in-out infinite; }
+@keyframes mic-pulso { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--boton) 22%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .mic.on { animation: none; } }

@@ -4,7 +4,7 @@
 export const SUBJ = {
   business: { n: 'Business', lvl: 'NS', w: 1.3 }, economics: { n: 'Economics', lvl: 'NM', w: 1.1 }, lengua: { n: 'Lengua', lvl: 'NS', w: 1.3 },
   mates: { n: 'Mates', lvl: 'NM', w: 1 }, ingles: { n: 'Inglés', lvl: 'NS', w: 0.6 }, ess: { n: 'ESS', lvl: 'NM', w: 0.8 },
-  tok: { n: 'TOK' }, ee: { n: 'Monografía' }, cas: { n: 'CAS' }, usf: { n: 'USF' }, repaso: { n: 'Repaso rápido' }, otro: { n: 'Tarea' },
+  tok: { n: 'TOK' }, ee: { n: 'Monografía' }, cas: { n: 'CAS' }, usf: { n: 'USF' }, det: { n: 'Duolingo' }, repaso: { n: 'Repaso rápido' }, otro: { n: 'Tarea' },
 };
 export const SUBJECT_LIST = ['business', 'economics', 'lengua', 'mates', 'ingles', 'ess'].map(id => ({ id, ...SUBJ[id] }));
 export const LANG = { business: 'en', economics: 'en', ingles: 'en' };
@@ -277,9 +277,11 @@ export const GUIDES = {
   'tok.expo': { n: 'Exposición de TOK', info: '3 objetos, una sola pregunta de la lista oficial y 950 palabras como máximo.',
     steps: ['Elige una sola pregunta de la lista oficial de 35.', 'Busca 3 objetos concretos, con un contexto real (mejor si son tuyos).', 'Para cada objeto: qué es, por qué está ahí y cómo se relaciona con la pregunta.', 'Justifica cada vínculo con referencias.', 'Cuenta las palabras: 950 como máximo.'] },
   'cas.proyecto': { n: 'Proyecto CAS', info: 'En grupo y de al menos un mes. Puede ser de creatividad, actividad o servicio: confírmalo con el coordinador.',
-    steps: ['Busca dos o más compañeros: tiene que ser en grupo.', 'Elige algo que dure al menos un mes.', 'Confírmalo con el coordinador de CAS.', 'Planifica: investigar, preparar, actuar, reflexionar y mostrar.', 'Guarda pruebas (fotos, notas) y escribe una reflexión por cada resultado de aprendizaje.'] },
+    steps: ['Busca al menos un compañero: tiene que ser en grupo.', 'Elige algo que dure un mes o más, contando desde que empiezas a planificarlo.', 'Confírmalo con el coordinador de CAS antes de empezar.', 'Planifica: investigar, preparar, actuar, reflexionar y mostrar.', 'Guarda pruebas cada día (fotos con permiso, mensajes, hojas) y apunta la fecha.', 'Escribe una reflexión por cada resultado de aprendizaje que toques: qué hiciste, qué te costó y qué cambió.'] },
   'usf.app': { n: 'Solicitud a USF', info: 'Early Decision II: hasta el 15 de enero. Es vinculante.',
     steps: ['Abre Common App y revisa la sección de hoy.', 'Escribe o corrige sin prisa; guarda al terminar.', 'Apunta en Notas lo que te falta o lo que tienes que pedir a alguien.'] },
+  'usf.ensayo': { n: 'Ensayo personal', info: 'Un solo ensayo de 650 palabras como máximo. No es un currículum: cuenta algo tuyo que no se vea en las notas.',
+    steps: ['Apunta tres momentos concretos que te cambiaron en algo. Elige el que solo podrías contar tú.', 'Empieza dentro de la escena, sin introducción.', 'Dedica un tercio a lo que pasó y dos tercios a lo que pensaste, hiciste y aprendiste.', 'Acaba en el presente: cómo se nota hoy en lo que haces.', 'Léelo en voz alta y quita todo lo que podría haber escrito otra persona.', 'Cuenta las palabras: 650 como máximo. Pide que lo lea alguien con buen inglés.'] },
   'len.p1': { n: 'Comentario guiado (Paper 1)', info: 'En el examen: 2 textos no literarios de tipos distintos en 2 h 15 (unos 65 min por texto).',
     steps: ['Lee la pregunta guía y subraya qué te pide.', 'Identifica tipo de texto, emisor, receptor, propósito y contexto.', 'Escribe tu tesis en una frase: qué hace el texto y cómo lo hace.', 'Localiza 3 o 4 rasgos (estructura, imagen, léxico, modalidad…) con una cita breve de cada uno.', 'Explica el efecto de cada rasgo en el lector: no basta con nombrarlo.', 'Ordena el análisis de lo global a lo concreto o por ideas.', 'Escribe: introducción con tesis, 3 párrafos de análisis y una conclusión que responda a la pregunta.', 'Revisa: ¿cada párrafo vuelve a la tesis? ¿Usas terminología?'] },
   'len.p2': { n: 'Ensayo comparativo (Paper 2)', info: 'Desde 2026 vale 25 puntos y el criterio B premia la comparación.',
@@ -293,8 +295,10 @@ export const GUIDES = {
     steps: ['Presentación (3–4 min): contexto del extracto, qué pasa y qué ideas muestra, con 2 o 3 detalles concretos.', 'Preguntas sobre el extracto (4–5 min): desarrolla cada respuesta con un ejemplo.', 'Conversación general (5–6 min) sobre los temas del curso.', 'Ensaya en voz alta con reloj y grábate si puedes.'] },
   'ing.writing': { n: 'Writing (Paper 1)', info: '450–600 palabras en 1 h 30; eliges 1 tarea de 3.',
     steps: ['Elige tarea y tipo de texto (email, artículo, blog, discurso…).', 'Registro y destinatario claros desde la primera línea.', 'Plan: 4 o 5 párrafos con una idea cada uno.', 'Escribe entre 450 y 600 palabras.', 'Revisa conectores, tiempos verbales y los errores típicos.'] },
-  'ing.det': { n: 'Duolingo English Test', info: 'USF pide 100 como mínimo y prefiere 125.',
-    steps: ['Haz un test de práctica gratis en la web oficial del Duolingo English Test.', 'Apunta la nota y los apartados más flojos en Notas.', 'Practica el apartado más flojo 15 minutos.'] },
+  'ing.det': { n: 'Duolingo English Test', info: 'USF prefiere 125. La nota total es la media de Speaking, Writing, Reading y Listening.',
+    steps: ['Cierra lo demás y quítate los auriculares, como el día del examen.', 'Abre el test de práctica oficial: pestaña «Duolingo», botón «Test oficial». Es gratis e ilimitado.', 'Hazlo entero y sin parar. Dura cerca de una hora.', 'Apunta las cuatro notas en la pestaña «Duolingo». Con ellas, Rumbo elige qué reforzar.', 'Escribe en Notas las dos pruebas que más te han costado.'] },
+  'det.dia': { n: 'El día del examen de Duolingo', info: 'Se hace en casa, sin nadie más en la habitación. Dura cerca de una hora.',
+    steps: ['Ten a mano un documento oficial sin caducar, mejor el pasaporte.', 'Habitación con luz, puerta cerrada y mesa vacía. Avisa en casa de que nadie entre.', 'Ordenador enchufado, buena conexión, una sola pantalla y la aplicación oficial instalada. Sin VPN ni texto predictivo.', 'Móvil cargado y colocado como segunda cámara, donde te lo pida la aplicación.', 'Sin auriculares, sin apuntes y sin mirar fuera de la pantalla: pueden anular el examen.', 'Calienta 30 minutos antes y para 10 minutos para beber agua.', 'Si una pregunta es muy difícil, es buena señal: contesta algo y sigue. Nunca la dejes en blanco.', 'Al acabar, apunta en Notas qué pruebas te salieron mejor y peor. La nota suele llegar en 2 días.'] },
   'ess.doc': { n: 'Estudiar con el documento del profe', steps: ['Abre el documento del profesor de este tema.', 'Resúmelo en una página: conceptos, ejemplos y datos.', 'Escribe 5 preguntas de examen y respóndelas sin mirar.', 'Repasa las tarjetas del tema.'] },
 };
 
@@ -429,18 +433,20 @@ export const CORE = [
   ['Plazos del IB', 'Monografía y ensayo de TOK, antes del 15 de marzo; exposición e internas, antes del 20 de abril. El colegio pone sus fechas antes.'],
 ];
 export const USF = {
-  limite: '2027-01-15', checked: '13 dic 2026', source: 'páginas oficiales de admisión, costes y becas de USF y guía oficial del Duolingo English Test.',
+  limite: '2027-01-15', checked: '17 dic 2026', source: 'páginas oficiales de admisión, costes y becas de USF.',
   facts: [
     ['Early Decision II', 'Solicitud hasta el 15 de enero; documentos hasta el 29 de enero; respuesta a mediados de febrero.'],
     ['Si te admiten', 'Es vinculante: confirmas y pagas el depósito (750 $, no reembolsable) antes del 1 de marzo y retiras las demás solicitudes.'],
     ['Acuerdo ED', 'Lo firman el alumno, el padre o la madre y el orientador.'],
-    ['Inglés', 'Duolingo: 100 como mínimo y 125 preferido. Entre 100 y 120 se entra con el programa Academic English.'],
+    ['Cómo se envía', 'Por Common App, USF Direct o Coalition: valen lo mismo. Ensayo personal de 650 palabras como máximo, sin ensayos extra salvo en Enfermería. El SAT es opcional.'],
+    ['Notas del cole', 'De todos los centros donde has estudiado. Si no están en inglés, con traducción certificada. Para empezar vale un PDF no oficial.'],
+    ['Inglés', 'Duolingo: 125 preferido y 100 como mínimo. Entre 100 y 120 se entra con el programa Academic English. La nota de English B no sirve para librarse.'],
+    ['Visado', 'Certificado económico: hay que demostrar 94.692 $ con un extracto del banco de hace menos de 12 meses.'],
     ['Becas', 'Automáticas para internacionales, de 20.000 a 36.000 $ al año según la media; solo cubren matrícula.'],
-    ['Coste 2026-27', 'Unos 93.800 $ al año con seguro médico. Para el visado (I-20) hay que demostrar 94.692 $.'],
+    ['Coste 2026-27', 'Unos 93.800 $ al año con seguro médico.'],
     ['Llegada', 'Orientación del 18 al 23 de agosto de 2027; clases desde el 24 de agosto.'],
     ['Derecho 3+3', 'Grado en 3 años y Derecho en otros 3: media de 3,5 y LSAT en la mediana. Hay que apuntarse antes de acabar el primer semestre.'],
   ],
-  det: [['Precio', '70 $'], ['Resultados', 'En 48 horas'], ['Validez', '2 años'], ['Duración', 'Unos 60 minutos'], ['Práctica', 'Gratis e ilimitada'], ['Intentos', 'Como mucho 3 en 30 días'], ['Escala', 'De 10 a 160']],
   provisional: ['tasa del visado F-1', 'plazo de alojamiento de 2027 (en 2026 fue el 8 de mayo)'],
 };
 
